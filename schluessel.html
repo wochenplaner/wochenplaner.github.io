@@ -1,0 +1,8 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><title>Push-Schlüssel erzeugen</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'">
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><link rel="stylesheet" href="app.css"></head>
+<body><main><div class="login"><h1>Push-Schlüssel</h1><p>Die Schlüssel entstehen nur in diesem Browser und werden nirgends gespeichert oder verschickt. Einmal erzeugen, eintragen, Seite schließen.</p>
+<button class="b p" id="go">Neues Schlüsselpaar erzeugen</button>
+<label class="f">Öffentlich: in config.js bei VAPID_PUBLIC und in Supabase als VAPID_PUBLIC<input id="pub" readonly></label>
+<label class="f">Privat: nur in Supabase als VAPID_PRIVATE, niemals zu GitHub<input id="priv" readonly></label></div></main><script src="schluessel.js"></script></body></html>
