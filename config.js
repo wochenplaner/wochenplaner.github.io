@@ -4,5 +4,5 @@
 window.PLAN_CONFIG = {
   SUPABASE_URL: "https://wxxnqdabrtlbojjnbaaz.supabase.co",
   SUPABASE_KEY: "sb_publishable_Fkn4gmDFWC_aGFh4wfTxqQ_tKr5i57v",
-  VAPID_PUBLIC: ""
+  VAPID_PUBLIC: "BFMhKF0pBxmt-BmUCjOj41JYBTxkRICPWGJDE9U3WxrMPVXg4M-3YMS02ztCu-rf3Mnr6I50oikCfgdj0rvUGFk"
 };
