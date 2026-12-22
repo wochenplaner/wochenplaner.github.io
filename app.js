@@ -151,6 +151,15 @@ function liveApi() {
       if (before) q = q.lt("id", before);
       return ok(await q);
     },
+    // Anmelden, Startcode einlösen, PIN ändern: läuft über den Server, der Fehlversuche zählt.
+    async pin(body) {
+      const { data, error } = await sb.functions.invoke("anmelden", { body });
+      if (error) {
+        const m = await error.context?.json?.().catch(() => null);
+        throw new Error(m?.error || "Keine Verbindung. Bitte später nochmal versuchen.");
+      }
+      ok(await sb.auth.setSession(data));
+    },
     async seen(id) { ok(await sb.rpc("mark_seen", { p_id: id })); },
     async profile(v) { ok(await sb.from("members").update(v).eq("slot", S.me)); },
     listen(cb) {
@@ -350,40 +359,51 @@ async function meSheet() {
   const ios = /iP(hone|ad|od)/.test(navigator.userAgent), home = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
   const active = !!(await push.sub().catch(() => null)) && Notification.permission === "granted";
   open(`<h2>Mein Profil</h2>${DEMO ? `<p>Demo: Wechsle die Person, um zu sehen, wie Benachrichtigungen ankommen.</p><div class="ppl">${SLOTS.map((s) => `<button data-as="${s}" aria-pressed="${s === S.me}" aria-label="Als ${esc(nameOf(s))} ansehen">${avatar(s, "m")}</button>`).join("")}</div>` : ""}
-    <label class="f">Name im Plan<input id="nm" maxlength="16" autocomplete="off" value="${esc(m.name)}"></label>
+    <label class="f">${DEMO ? "Name im Plan" : "Name im Plan (damit meldest du dich auch an)"}<input id="nm" maxlength="16" autocomplete="off" value="${esc(m.name)}"></label>
     ${keys.length ? `<div class="f">Figur<div class="ppl">${keys.map((k) => `<button data-av="${esc(k)}" aria-pressed="${k === av}" aria-label="${esc(k)}"><span class="av m a${S.me}"><img src="${esc(AVATARE[k])}" alt=""></span></button>`).join("")}</div></div>` : ""}
     <p class="err" role="alert"></p><button class="b p" id="saveMe">Speichern</button>
     ${DEMO ? "" : `<h3>Benachrichtigungen aufs Handy</h3>${push.can ? `<p>${active ? "Aktiv auf diesem Gerät." : "Du wirst informiert, wenn jemand anderes deinen Eintrag ändert."}</p><button class="b" id="push">${active ? "Ausschalten" : "Einschalten"}</button>`
       : `<p>${ios && !home ? "Auf dem iPhone zuerst in Safari auf „Teilen“ und „Zum Home-Bildschirm“ tippen, dann die App von dort öffnen." : "Auf diesem Gerät nicht verfügbar. Neue Änderungen siehst du an der Glocke."}</p>`}
-    <h3>Passwort ändern</h3><label class="f">Neues Passwort (mindestens 12 Zeichen)<input id="pw" type="password" autocomplete="new-password" minlength="12"></label><button class="b" id="savePw">Passwort speichern</button>
+    <h3>PIN ändern</h3>${pinField("p0", "Bisherige PIN", "current-password")}${pinField("p1", "Neue PIN (6 Ziffern)", "new-password")}<button class="b" id="savePin">PIN speichern</button>
     <button class="b" id="out">Abmelden</button>`}<button class="b" data-close>Schließen</button>`);
   sheet.querySelectorAll("[data-as]").forEach((b) => { b.onclick = async () => { api.as(+b.dataset.as); lastUnseen = null; close(); await refresh(); if (S.unseen) toast(`${S.unseen === 1 ? "Eine neue Änderung" : `${S.unseen} neue Änderungen`} an deinen Einträgen. Tippe auf die Glocke.`); }; });
   sheet.querySelectorAll("[data-av]").forEach((b) => { b.onclick = () => { av = b.dataset.av; sheet.querySelectorAll("[data-av]").forEach((x) => x.setAttribute("aria-pressed", x === b)); }; });
   $("#saveMe").onclick = (e) => busy(e.currentTarget, async () => {
     const name = $("#nm").value.trim(); if (!name) throw new Error("Bitte einen Namen eingeben.");
-    await api.profile({ name, avatar: av || null }); close(); await refresh();
+    try { await api.profile({ name, avatar: av || null }); }
+    catch (x) { if (x?.code === "23505") throw new Error("Den Namen gibt es schon. Bitte einen anderen wählen."); throw x; }
+    close(); await refresh();
   });
   if (DEMO) return;
   if ($("#push")) $("#push").onclick = (e) => busy(e.currentTarget, async () => { await (active ? push.off() : push.on()); close(); toast(active ? "Benachrichtigungen sind aus." : "Benachrichtigungen sind an."); });
-  $("#savePw").onclick = (e) => busy(e.currentTarget, async () => {
-    const v = $("#pw").value; if (v.length < 12) throw new Error("Bitte mindestens 12 Zeichen verwenden.");
-    const { error } = await api.sb.auth.updateUser({ password: v }); if (error) throw error;
-    close(); toast("Passwort geändert.");
+  $("#savePin").onclick = (e) => busy(e.currentTarget, async () => {
+    const pin = $("#p0").value, neu = $("#p1").value;
+    if (!/^\d{6}$/.test(neu)) throw new Error("Bitte eine PIN aus 6 Ziffern wählen.");
+    try { await api.pin({ art: "aendern", pin, neu }); } catch (x) { $(".err", sheet).textContent = x.message; $(".err", sheet).scrollIntoView({ block: "center" }); return; }
+    close(); toast("PIN geändert. Andere Geräte müssen sich neu anmelden.");
   });
   $("#out").onclick = (e) => busy(e.currentTarget, logout);
 }
 async function logout() { await push.off().catch(() => {}); await api.sb.auth.signOut({ scope: "local" }); location.reload(); }
 
 // ---------- Start ----------
-function loginView() {
-  app.innerHTML = `<form class="login"><h1>Schichtplan</h1><label class="f">E-Mail<input id="em" type="email" autocomplete="username" required></label>
-    <label class="f">Passwort<input id="lp" type="password" autocomplete="current-password" required></label><p class="err" role="alert"></p><button class="b p">Anmelden</button></form>`;
+const pinField = (id, text, ac) => `<label class="f">${text}<input id="${id}" type="password" inputmode="numeric" pattern="[0-9]{6}" minlength="6" maxlength="6" autocomplete="${ac}" title="6 Ziffern" required></label>`;
+function loginView(first = false) {
+  const old = $("#ln")?.value || "";
+  app.innerHTML = `<form class="login"><h1>Schichtplan</h1>${first ? "<p>Gib deinen Startcode ein und denk dir eine PIN aus 6 Ziffern aus. Danach reichen Name und PIN.</p>" : ""}
+    <label class="f">Name<input id="ln" maxlength="16" autocomplete="username" autocapitalize="words" spellcheck="false" required value="${esc(old)}"></label>
+    ${first ? `<label class="f">Startcode<input id="lc" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD-2345" required></label>${pinField("lp", "Neue PIN (6 Ziffern)", "new-password")}${pinField("lq", "PIN wiederholen", "new-password")}`
+      : pinField("lp", "PIN", "current-password")}
+    <p class="err" role="alert"></p><button class="b p">${first ? "PIN speichern und anmelden" : "Anmelden"}</button>
+    <button class="b" type="button" id="sw">${first ? "Zurück zur Anmeldung" : "Zum ersten Mal hier? Startcode eingeben"}</button></form>`;
+  $("#sw").onclick = () => loginView(!first);
   $("form").onsubmit = async (e) => {
-    e.preventDefault(); const b = $("form button"); b.disabled = true;
-    const { error } = await api.sb.auth.signInWithPassword({ email: $("#em").value.trim(), password: $("#lp").value });
-    b.disabled = false;
-    if (error) $(".err", app).textContent = error.status === 400 ? "E-Mail oder Passwort stimmt nicht." : "Anmeldung gerade nicht möglich. Bitte später nochmal versuchen.";
-    else start();
+    e.preventDefault(); const b = $("form .p"), err = $(".err", app), name = $("#ln").value.trim(), pin = $("#lp").value;
+    if (first && pin !== $("#lq").value) { err.textContent = "Die beiden PINs sind nicht gleich."; return; }
+    b.disabled = true; err.textContent = "";
+    try { await api.pin(first ? { art: "start", name, code: $("#lc").value, neu: pin } : { art: "pin", name, pin }); }
+    catch (x) { console.error(x); err.textContent = x.message; b.disabled = false; return; }
+    start();
   };
 }
 function msgView(t, btn, fn) { app.innerHTML = `<div class="login"><h1>Schichtplan</h1><p>${t}</p><button class="b p">${btn}</button></div>`; $("button", app).onclick = fn; }
