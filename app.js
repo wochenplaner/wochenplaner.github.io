@@ -66,7 +66,7 @@ function stampLong(t) {
 // ---------- Zustand ----------
 const S = { me: null, members: {}, entries: {}, week: monday(new Date()), unseen: 0, seen: 0, error: "", from: null, to: null };
 const nameOf = (slot) => (slot ? S.members[slot]?.name || `Name ${slot}` : "Verwaltung");
-const SLOTS = [1, 2, 3, 4, 5];
+const SLOTS = [1, 2, 3, 4, 5, 6, 7, 8];
 const ek = (day, slot) => `${day}_${slot}`;
 
 // ---------- Daten: Demo ----------

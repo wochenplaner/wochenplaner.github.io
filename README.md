@@ -1,6 +1,6 @@
 # Schichtplan
 
-Wochenplan für fünf Personen, fürs Handy. Die App selbst (dieses Repository) enthält **keine Namen und keine Einträge**. Alle Daten liegen in Supabase und sind nur nach Anmeldung sichtbar.
+Wochenplan für acht Personen, fürs Handy. Die App selbst (dieses Repository) enthält **keine Namen und keine Einträge**. Alle Daten liegen in Supabase und sind nur nach Anmeldung sichtbar.
 
 Solange `config.js` leer ist, läuft die App als Demo, nur im eigenen Browser.
 
@@ -9,12 +9,12 @@ Solange `config.js` leer ist, läuft die App als Demo, nur im eigenen Browser.
 Die Menünamen in Supabase und GitHub können leicht abweichen.
 
 1. **Supabase-Projekt** anlegen, Region **Frankfurt (eu-central-1)**.
-2. **SQL Editor:** Inhalt von `supabase/setup.sql` einfügen und einmal ausführen, danach genauso `supabase/pin.sql`.
+2. **SQL Editor:** Inhalt von `supabase/setup.sql` einfügen und einmal ausführen, danach genauso `supabase/pin.sql` und `supabase/acht.sql`.
 3. **Authentication → Sign In / Providers:** „Allow new users to sign up“ **ausschalten**, Mindestlänge für Passwörter auf 12 setzen.
 4. **Edge Functions:** neue Funktion **`anmelden`**, Inhalt von `supabase/functions/anmelden/index.ts`, „Verify JWT“ ausschalten. Unter Secrets `APP_ORIGIN` eintragen (z. B. `https://konto.github.io`, ohne Pfad).
-5. **SQL Editor:** die fünf Namen eintragen. Heraus kommt zu jedem ein Startcode, 14 Tage gültig. Nur dort ausführen, nicht in eine Datei im Repository schreiben:
+5. **SQL Editor:** die acht Namen eintragen. Heraus kommt zu jedem ein Startcode, 14 Tage gültig. Nur dort ausführen, nicht in eine Datei im Repository schreiben:
    ```sql
-   select * from personen_anlegen('NAME 1', 'NAME 2', 'NAME 3', 'NAME 4', 'NAME 5');
+   select * from personen_anlegen('NAME 1', 'NAME 2', 'NAME 3', 'NAME 4', 'NAME 5', 'NAME 6', 'NAME 7', 'NAME 8');
    ```
 6. **`config.js`:** Projekt-URL und den **publishable/anon** key eintragen. Niemals den secret/service_role key.
 7. **GitHub:** Settings → Pages → Branch `main`, Ordner `/ (root)`. Bei privatem Repository braucht Pages einen bezahlten GitHub-Tarif. Ein öffentliches Repository ist hier vertretbar, weil keine Personendaten darin liegen.
@@ -38,7 +38,7 @@ Bilder in den Ordner `avatare/` legen und in `avatare.js` eintragen. Danach ersc
 
 ## PIN vergessen oder Handy verloren
 
-Im SQL Editor einen neuen Startcode für den Platz (1 bis 5) erzeugen. Alte Geräte werden dabei abgemeldet, spätestens nach einer Stunde:
+Im SQL Editor einen neuen Startcode für den Platz (1 bis 8) erzeugen. Alte Geräte werden dabei abgemeldet, spätestens nach einer Stunde:
 ```sql
 select neuer_startcode(3);
 ```
