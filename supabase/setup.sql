@@ -1,4 +1,4 @@
--- Schichtplan: einmal komplett im Supabase SQL Editor ausführen.
+-- Wochenplan: einmal komplett im Supabase SQL Editor ausführen.
 -- Grundsatz: Ohne Anmeldung UND Zuordnung zu einer der fünf Personen ist nichts lesbar.
 
 create table public.members (

@@ -1,4 +1,4 @@
-# Schichtplan
+# Wochenplan
 
 Wochenplan für acht Personen, fürs Handy. Die App selbst (dieses Repository) enthält **keine Namen und keine Einträge**. Alle Daten liegen in Supabase und sind nur nach Anmeldung sichtbar.
 

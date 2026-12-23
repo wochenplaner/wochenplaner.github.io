@@ -456,7 +456,7 @@ async function askPush() {
 const pinField = (id, text, ac) => `<label class="f">${text}<input id="${id}" type="password" inputmode="numeric" pattern="[0-9]{6}" minlength="6" maxlength="6" autocomplete="${ac}" title="6 Ziffern" required></label>`;
 function loginView(first = false) {
   const old = $("#ln")?.value || "";
-  app.innerHTML = `<form class="login"><h1>Schichtplan</h1>${first ? "<p>Gib deinen Startcode ein und denk dir eine PIN aus 6 Ziffern aus. Danach reichen Name und PIN.</p>" : ""}
+  app.innerHTML = `<form class="login"><h1>Wochenplan</h1>${first ? "<p>Gib deinen Startcode ein und denk dir eine PIN aus 6 Ziffern aus. Danach reichen Name und PIN.</p>" : ""}
     <label class="f">Name<input id="ln" maxlength="16" autocomplete="username" autocapitalize="words" spellcheck="false" required value="${esc(old)}"></label>
     ${first ? `<label class="f">Startcode<input id="lc" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD-2345" required></label>${pinField("lp", "Neue PIN (6 Ziffern)", "new-password")}${pinField("lq", "PIN wiederholen", "new-password")}`
       : pinField("lp", "PIN", "current-password")}
@@ -472,7 +472,7 @@ function loginView(first = false) {
     start();
   };
 }
-function msgView(t, btn, fn) { app.innerHTML = `<div class="login"><h1>Schichtplan</h1><p>${t}</p><button class="b p">${btn}</button></div>`; $("button", app).onclick = fn; }
+function msgView(t, btn, fn) { app.innerHTML = `<div class="login"><h1>Wochenplan</h1><p>${t}</p><button class="b p">${btn}</button></div>`; $("button", app).onclick = fn; }
 const noAccess = () => msgView("Dein Login ist noch keiner Person im Plan zugeordnet.", "Abmelden", logout);
 const retryView = () => msgView("Keine Verbindung zum Plan.", "Nochmal versuchen", () => refresh());
 async function start() {
