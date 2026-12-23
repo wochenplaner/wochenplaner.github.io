@@ -26,6 +26,7 @@ h1 small{display:block;font-size:13px;font-weight:600;letter-spacing:0;color:var
 /* Grün = normal da, Rottöne = niemand da (Wunschfrei hell, Krank dunkel) */
 .none{background:#CDEFD3;color:#14572A}.S{background:#FFDDA8;color:#6E3400}.H{background:#D8E8FF;color:#0B3F8F}.U{background:#E4DAFB;color:#4B2FA0}
 .W{background:#FFDADA;color:#8A1520}.K{background:#EF959C;color:#5A0917}.T{background:#FFF3A0;color:#584700}
+.A{background:#B9E6EA;color:#0A4650}.L{background:#E6D5C0;color:#54330F}
 .week{flex:1;background:#fff;border-radius:26px 26px 0 0;padding:16px 14px calc(16px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:12px;overflow:hidden}
 .week h2{margin:0;font-size:19px;font-weight:800;line-height:1.15}
 .week h2 small{display:block;font-size:13px;font-weight:600;color:var(--mute)}
@@ -58,6 +59,7 @@ dialog::backdrop{background:rgba(27,42,74,.45)}
 .sh p{margin:0;font-size:14px;color:var(--mute);line-height:1.4}
 .opts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .opts button{min-height:62px;border-radius:14px;font-size:14px;font-weight:700;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
+.opts .none{grid-column:span 2}
 .opts [aria-pressed=true]{box-shadow:0 0 0 2px #fff,0 0 0 5px var(--ink)}
 .f{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:700}
 .f input{height:48px;border-radius:12px;border:1.5px solid #8A95AD;background:#fff;padding:0 14px;font-size:16px;font-weight:500;width:100%}

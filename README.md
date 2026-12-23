@@ -9,7 +9,7 @@ Solange `config.js` leer ist, läuft die App als Demo, nur im eigenen Browser.
 Die Menünamen in Supabase und GitHub können leicht abweichen.
 
 1. **Supabase-Projekt** anlegen, Region **Frankfurt (eu-central-1)**.
-2. **SQL Editor:** Inhalt von `supabase/setup.sql` einfügen und einmal ausführen, danach genauso `supabase/pin.sql`, `supabase/acht.sql`, `supabase/zeitraum.sql` und `supabase/protokoll.sql`.
+2. **SQL Editor:** Inhalt von `supabase/setup.sql` einfügen und einmal ausführen, danach genauso `supabase/pin.sql`, `supabase/acht.sql`, `supabase/zeitraum.sql`, `supabase/protokoll.sql` und `supabase/status.sql`.
 3. **Authentication → Sign In / Providers:** „Allow new users to sign up“ **ausschalten**, Mindestlänge für Passwörter auf 12 setzen.
 4. **Edge Functions:** neue Funktion **`anmelden`**, Inhalt von `supabase/functions/anmelden/index.ts`, „Verify JWT“ ausschalten. Unter Secrets `APP_ORIGIN` eintragen (z. B. `https://konto.github.io`, ohne Pfad).
 5. **SQL Editor:** die acht Namen eintragen. Heraus kommt zu jedem ein Startcode, 14 Tage gültig. Nur dort ausführen, nicht in eine Datei im Repository schreiben:

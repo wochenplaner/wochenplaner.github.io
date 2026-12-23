@@ -6,14 +6,16 @@ const $ = (s, r = document) => r.querySelector(s);
 const app = $("#app"), sheet = $("#sheet");
 
 // ---------- Status ----------
-const STATUS = { S: "Spät", H: "Homeoffice", K: "Krank", U: "Urlaub", W: "Wunschfrei" };
-const SOFT = { H: "Home\u00ADoffice", W: "Wunsch\u00ADfrei" };
+const STATUS = { S: "Spät", H: "Homeoffice", K: "Krank", U: "Urlaub", W: "Wunschfrei", A: "Abordnung", L: "Lehrgang" };
+const SOFT = { H: "Home\u00ADoffice", W: "Wunsch\u00ADfrei", A: "Ab\u00ADordnung", L: "Lehr\u00ADgang" };
 const ICON = {
   S: '<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/>',
   H: '<path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/>',
   U: '<circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>',
   W: '<path d="M12 3l2.700 5.600 6.100.8-4.500 4.200 1.100 6.100L12 16.800 6.600 19.700l1.100-6.100L3.200 9.400l6.100-.8z"/>',
   K: '<path d="M10 14V5a2 2 0 1 1 4 0v9a4 4 0 1 1-4 0zM12 9v8"/>',
+  A: '<rect x="3" y="8" width="18" height="12" rx="2"/><path d="M9 8V5h6v3M3 13h18M12 12v2"/>',
+  L: '<path d="M2 9l10-5 10 5-10 5zM6 11.500V16c0 1.500 3 3 6 3s6-1.500 6-3v-4.500M22 9v6"/>',
   T: '<path d="M4 20l1-4L16 5l3 3L8 19zM14 7l3 3"/>',
   buero: '<path d="M5 21V4h9v17M14 9h5v12M3 21h18M8 8h3M8 12h3M8 16h3M16.500 13v0M16.500 17v0"/>', prev: '<path d="M15 5l-7 7 7 7"/>', next: '<path d="M9 5l7 7-7 7"/>',
   bell: '<path d="M6 10a6 6 0 0 1 12 0c0 6 2 7 2 7H4s2-1 2-7zM10 20.500a2.200 2.200 0 0 0 4 0"/>',
