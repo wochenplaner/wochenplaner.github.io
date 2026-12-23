@@ -333,7 +333,7 @@ function editSheet(day, slot) {
   open(`<div><h2>${esc(nameOf(slot))}, ${dayTxt(day)}</h2><p>${e ? `Zuletzt geändert ${stampLong(e.updated_at)} von ${esc(nameOf(e.updated_by))}` : "Noch nie geändert"}</p></div>
     <div class="two"><label class="f">Von<input id="von" type="date" value="${day}" required></label><label class="f">Bis<input id="bis" type="date" value="${day}" min="${day}" required></label></div>
     <p id="span" aria-live="polite"></p>
-    <div class="opts">${Object.entries(STATUS).map(([k, t]) => btn(k, t)).join("")}${btn("", "Normal, im Büro")}</div>
+    <div class="opts">${Object.entries(STATUS).map(([k, t]) => btn(k, SOFT[k] || t)).join("")}${btn("", "Im Büro")}</div>
     <p class="err" role="alert"></p>
     <label class="f">Freitext (allein, oder erst Text und dann Status antippen)<input id="note" maxlength="60" autocomplete="off" enterkeyhint="done" placeholder="z. B. Arzt 10 Uhr" value="${esc(e?.note)}"></label>
     <div class="two"><button class="b" data-close>Schließen</button><button class="b p" id="save">Text speichern</button></div>

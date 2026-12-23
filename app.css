@@ -57,9 +57,8 @@ dialog::backdrop{background:rgba(27,42,74,.45)}
 .sh{padding:20px 16px calc(20px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:14px}
 .sh h2{margin:0;font-size:20px;font-weight:800}.sh h3{margin:4px 0 0;font-size:15px;font-weight:800}
 .sh p{margin:0;font-size:14px;color:var(--mute);line-height:1.4}
-.opts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-.opts button{min-height:62px;border-radius:14px;font-size:14px;font-weight:700;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
-.opts .none{grid-column:span 2}
+.opts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.opts button{min-height:68px;border-radius:14px;padding:0 2px;font-size:12.5px;line-height:1.15;font-weight:700;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
 .opts [aria-pressed=true]{box-shadow:0 0 0 2px #fff,0 0 0 5px var(--ink)}
 .f{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:700}
 .f input{height:48px;border-radius:12px;border:1.5px solid #8A95AD;background:#fff;padding:0 14px;font-size:16px;font-weight:500;width:100%}
