@@ -73,6 +73,9 @@ function stampLong(t) {
 
 // ---------- Zustand ----------
 const S = { me: null, all: false, members: {}, entries: {}, week: monday(new Date()), unseen: 0, seen: 0, error: "", from: null, to: null };
+// Sichtbar: eine Woche zurück bis drei Wochen voraus.
+const BACK = 1, AHEAD = 3;
+const inRange = (w) => { const m = monday(new Date()); return iso(w) >= iso(add(m, -7 * BACK)) && iso(w) <= iso(add(m, 7 * AHEAD)); };
 const nameOf = (slot) => (slot ? S.members[slot]?.name || `Name ${slot}` : "Verwaltung");
 const SLOTS = [1, 2, 3, 4, 5, 6, 7, 8];
 const ek = (day, slot) => `${day}_${slot}`;
@@ -133,7 +136,7 @@ function liveApi() {
     async load() {
       if (!S.me) S.me = ok(await sb.rpc("my_slot"));
       if (!S.me) return;
-      const from = iso(add(S.week, -35)), to = iso(add(S.week, 41)), t = new Date();
+      const t = new Date(), from = iso(add(monday(t), -7 * BACK)), to = iso(add(monday(t), 7 * AHEAD + 4));
       const cols = "day,slot,status,note,updated_at,updated_by";
       // Wer alle Änderungen sehen darf, entscheidet die Datenbank. Im Zweifel: nur die eigenen.
       const [all, ...rest] = await Promise.all([
@@ -223,6 +226,7 @@ const avatar = (slot, size) => {
   return `<span class="av ${size} a${slot}" aria-hidden="true">${src ? `<img src="${esc(src)}" alt="">` : esc(num)}</span>`;
 };
 function pane(start, live) {
+  if (!inRange(start)) return '<div class="pane" inert></div>';
   const today = iso(new Date());
   let h = `<div class="pane" ${live ? "" : "inert"}>`;
   SLOTS.forEach((s) => { h += `<div class="who c1 r${s + 1}">${avatar(s, "m")}<span>${esc(nameOf(s))}</span></div>`; });
@@ -244,6 +248,7 @@ function render() {
   const now = new Date(); let d = add(now, 0);
   while (!isWork(d)) d = add(d, 1);
   const isToday = iso(d) === iso(now), why = holiday(now);
+  if (!inRange(S.week)) S.week = monday(now); // App lief über das Wochenende weiter
   const w = S.week, end = add(w, 4), cur = iso(w) === iso(monday(now));
   app.innerHTML = `<div class="top"><div class="bar"><h1>${isToday ? "" : `<small>${why ? `Heute: ${why}. ` : ""}Nächster Arbeitstag:</small>`}${isToday ? "Heute, " : ""}${DOW[d.getDay()]} ${d.getDate()}. ${MON[d.getMonth()]}</h1>
     <div class="acts"><button class="ib" data-act="log" aria-label="Änderungen${S.unseen ? `, ${S.unseen} neue für dich` : ""}">${ic("bell", 22)}${S.unseen ? `<span class="badge">${S.unseen > 99 ? "99+" : S.unseen}</span>` : ""}</button>
@@ -252,7 +257,7 @@ function render() {
     <div class="tiles">${SLOTS.map((s) => { const e = S.entries[ek(iso(d), s)], st = e?.status;
       return `<div class="tile ${st || "none"}">${avatar(s, "s")}<span class="n">${esc(nameOf(s))}</span>${ic(st || "buero", 22)}<span class="l">${st === "T" ? esc(e.note) : st ? SOFT[st] || STATUS[st] : "Im Büro"}</span></div>`; }).join("")}</div></div>
     <section class="week"><div class="bar"><h2>Woche ${weekNo(w)}<small>${w.getDate()}.${w.getMonth() === end.getMonth() ? "" : ` ${MON[w.getMonth()]}`} – ${end.getDate()}. ${MON[end.getMonth()]} ${end.getFullYear()}</small></h2>
-    <div class="acts">${cur ? "" : '<button class="now" data-act="now">Heute</button>'}<button class="ib" data-act="prev" aria-label="Vorherige Woche">${ic("prev")}</button><button class="ib" data-act="next" aria-label="Nächste Woche">${ic("next")}</button></div></div>
+    <div class="acts">${cur ? "" : '<button class="now" data-act="now">Heute</button>'}<button class="ib" data-act="prev"${inRange(add(w, -7)) ? "" : " disabled"} aria-label="Vorherige Woche">${ic("prev")}</button><button class="ib" data-act="next"${inRange(add(w, 7)) ? "" : " disabled"} aria-label="Nächste Woche">${ic("next")}</button></div></div>
     <div class="view"><div class="track">${pane(add(w, -7))}${pane(w, true)}${pane(add(w, 7))}</div></div>
     <p class="hint">Kleine Zahl im Feld: zuletzt geändert</p>${DEMO ? "" : '<button class="b wish" data-act="wish">Wunsch zur App schreiben</button>'}</section>`;
 }
@@ -286,6 +291,7 @@ function toast(t) { const e = $("#toast"); e.textContent = t; e.classList.add("o
 // ---------- Woche schieben ----------
 let drag = null, moved = false;
 function slide(n) {
+  if (!inRange(add(S.week, 7 * n))) return;
   const t = $(".track"); if (!t || t.classList.contains("go")) return;
   t.style.transform = ""; t.classList.add("go", n < 0 ? "to-prev" : "to-next");
   setTimeout(() => { S.week = add(S.week, 7 * n); render(); refresh(); }, 230);
@@ -303,13 +309,15 @@ window.addEventListener("pointermove", (e) => {
     if (Math.abs(e.clientY - drag.y) > Math.abs(drag.dx)) { drag = null; return; }
     drag.on = moved = true;
   }
-  $(".track").style.transform = `translateX(calc(-100% + ${drag.dx}px))`;
+  // Am Rand gibt der Plan nur ein wenig nach und springt zurück.
+  const dx = inRange(add(S.week, drag.dx < 0 ? 7 : -7)) ? drag.dx : drag.dx / 5;
+  $(".track").style.transform = `translateX(calc(-100% + ${dx}px))`;
 });
 const drop = (e) => {
   if (!drag || e.pointerId !== drag.id) return;
   const { dx, on } = drag; drag = null;
   if (!on) return;
-  if (e.type === "pointerup" && Math.abs(dx) > 50) slide(dx < 0 ? 1 : -1);
+  if (e.type === "pointerup" && Math.abs(dx) > 50 && inRange(add(S.week, dx < 0 ? 7 : -7))) slide(dx < 0 ? 1 : -1);
   else { const t = $(".track"); t.classList.add("go"); t.style.transform = ""; setTimeout(render, 230); }
 };
 window.addEventListener("pointerup", drop); window.addEventListener("pointercancel", drop);

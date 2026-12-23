@@ -13,7 +13,7 @@ h1{margin:0;font-size:22px;font-weight:800;letter-spacing:-.4px;line-height:1.15
 h1 small{display:block;font-size:13px;font-weight:600;letter-spacing:0;color:var(--mute);margin-bottom:2px}
 .acts{display:flex;gap:8px;flex:none}
 .ib{width:44px;height:44px;border-radius:14px;background:#fff;display:flex;align-items:center;justify-content:center;position:relative}
-.week .ib{background:#EEF1F6}
+.week .ib{background:#EEF1F6}.ib:disabled{opacity:.35;cursor:default}
 .badge{position:absolute;top:-5px;right:-5px;min-width:20px;height:20px;border-radius:10px;background:#C02650;color:#fff;font-size:12px;font-weight:800;line-height:20px;text-align:center;padding:0 5px}
 .av{color:var(--ink);border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;flex:none;overflow:hidden}
 .av img{width:100%;height:100%;object-fit:cover}
