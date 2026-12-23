@@ -174,6 +174,13 @@ function liveApi() {
       }
       ok(await sb.auth.setSession(data));
     },
+    async wishes() {
+      const [list, all] = await Promise.all([
+        sb.from("wishes").select("id,slot,text,created_at,done_at").order("id", { ascending: false }).limit(200), sb.rpc("liest_wuensche")]);
+      return { list: ok(list), all: ok(all) === true };
+    },
+    async wish(text) { ok(await sb.rpc("add_wish", { p_text: text })); },
+    async wishDone(id, done) { ok(await sb.rpc("wish_done", { p_id: id, p_done: done })); },
     async seen(id) { ok(await sb.rpc("mark_seen", { p_id: id })); },
     async profile(v) { ok(await sb.from("members").update(v).eq("slot", S.me)); },
     listen(cb) {
@@ -247,7 +254,7 @@ function render() {
     <section class="week"><div class="bar"><h2>Woche ${weekNo(w)}<small>${w.getDate()}.${w.getMonth() === end.getMonth() ? "" : ` ${MON[w.getMonth()]}`} – ${end.getDate()}. ${MON[end.getMonth()]} ${end.getFullYear()}</small></h2>
     <div class="acts">${cur ? "" : '<button class="now" data-act="now">Heute</button>'}<button class="ib" data-act="prev" aria-label="Vorherige Woche">${ic("prev")}</button><button class="ib" data-act="next" aria-label="Nächste Woche">${ic("next")}</button></div></div>
     <div class="view"><div class="track">${pane(add(w, -7))}${pane(w, true)}${pane(add(w, 7))}</div></div>
-    <p class="hint">Kleine Zahl im Feld: zuletzt geändert</p></section>`;
+    <p class="hint">Kleine Zahl im Feld: zuletzt geändert</p>${DEMO ? "" : '<button class="b wish" data-act="wish">Wunsch zur App schreiben</button>'}</section>`;
 }
 
 // ---------- Laden ----------
@@ -316,7 +323,7 @@ app.addEventListener("click", (e) => {
   const a = e.target.closest("[data-act]")?.dataset.act;
   if (a === "prev") slide(-1); else if (a === "next") slide(1);
   else if (a === "now") { S.week = monday(new Date()); render(); refresh(); }
-  else if (a === "log") logSheet(); else if (a === "me") meSheet();
+  else if (a === "log") logSheet(); else if (a === "me") meSheet(); else if (a === "wish") wishSheet();
 });
 
 // ---------- Fenster ----------
@@ -406,6 +413,29 @@ async function logSheet(mine = !S.all || S.unseen > 0) {
     // Als gelesen gilt nur, was in "Meine Einträge" wirklich gezeigt wurde.
     if (mine && S.unseen && r[0]) { await api.seen(r[0].id); S.unseen = lastUnseen = 0; render(); }
   } catch (e) { console.error(e); fail(e); }
+}
+function wishSheet() {
+  open(`<h2>Wünsche zur App</h2><p id="wwho">Was soll anders oder neu sein?</p>
+    <label class="f">Dein Wunsch<textarea id="wt" maxlength="500" rows="4" placeholder="z. B. Bitte noch ein Auswahlfeld einbauen"></textarea></label>
+    <p class="err" role="alert"></p><button class="b p" id="wsend">Absenden</button>
+    <h3 id="whead">Deine Wünsche</h3><ul class="log" id="wlist"><li>Lädt …</li></ul><button class="b" data-close>Schließen</button>`);
+  const list = $("#wlist"), text = $("#wt"), err = $(".err", sheet);
+  const load = async () => {
+    const { list: w, all } = await api.wishes();
+    if (!list.isConnected) return;
+    if (all) { $("#whead").textContent = "Alle Wünsche"; $("#wwho").textContent = "Du siehst die Wünsche von allen und kannst sie abhaken."; }
+    else $("#wwho").textContent = "Was soll anders oder neu sein? Deinen Wunsch sehen nur du und die Personen, die sich um die App kümmern.";
+    w.sort((a, b) => !!a.done_at - !!b.done_at); // Offenes zuerst
+    list.innerHTML = w.map((x) => `<li class="w${x.done_at ? " done" : ""}"><div>${esc(x.text)}<small>${all ? `${esc(nameOf(x.slot))}, ` : ""}${stampLong(x.created_at)}${x.done_at ? ", erledigt" : ""}</small></div>${all ? `<button data-w="${x.id}" data-done="${x.done_at ? "" : 1}">${x.done_at ? "Wieder öffnen" : "Erledigt"}</button>` : ""}</li>`).join("") || "<li>Noch keine Wünsche</li>";
+  };
+  const show = () => load().catch((e) => { console.error(e); if (list.isConnected) list.innerHTML = "<li>Wünsche konnten nicht geladen werden</li>"; });
+  $("#wsend").onclick = (e) => busy(e.currentTarget, async () => {
+    err.textContent = "";
+    const v = text.value.trim(); if (!v) throw new Error("Bitte einen Wunsch eingeben.");
+    await api.wish(v); text.value = ""; toast("Danke, dein Wunsch ist angekommen."); await show();
+  });
+  list.onclick = (e) => { const b = e.target.closest("[data-w]"); if (b) busy(b, async () => { err.textContent = ""; await api.wishDone(+b.dataset.w, !!b.dataset.done); await show(); }); };
+  show();
 }
 async function meSheet() {
   const m = S.members[S.me], keys = Object.keys(AVATARE); let av = m.avatar;
