@@ -76,6 +76,7 @@ const S = { me: null, all: false, members: {}, entries: {}, week: monday(new Dat
 // Sichtbar: eine Woche zurück bis drei Wochen voraus.
 const BACK = 1, AHEAD = 3;
 const inRange = (w) => { const m = monday(new Date()); return iso(w) >= iso(add(m, -7 * BACK)) && iso(w) <= iso(add(m, 7 * AHEAD)); };
+const firstDay = () => iso(add(monday(new Date()), -7 * BACK)), lastDay = () => iso(add(monday(new Date()), 7 * AHEAD + 4));
 const nameOf = (slot) => (slot ? S.members[slot]?.name || `Name ${slot}` : "Verwaltung");
 const SLOTS = [1, 2, 3, 4, 5, 6, 7, 8];
 const ek = (day, slot) => `${day}_${slot}`;
@@ -136,7 +137,7 @@ function liveApi() {
     async load() {
       if (!S.me) S.me = ok(await sb.rpc("my_slot"));
       if (!S.me) return;
-      const t = new Date(), from = iso(add(monday(t), -7 * BACK)), to = iso(add(monday(t), 7 * AHEAD + 4));
+      const t = new Date(), from = firstDay(), to = lastDay();
       const cols = "day,slot,status,note,updated_at,updated_by";
       // Wer alle Änderungen sehen darf, entscheidet die Datenbank. Im Zweifel: nur die eigenen.
       const [all, ...rest] = await Promise.all([
@@ -346,7 +347,7 @@ function editSheet(day, slot) {
   const e = S.entries[ek(day, slot)], st = e?.status || "", history = S.all || slot === S.me;
   const btn = (k, t) => `<button type="button" class="${k || "none"}" data-st="${k}" aria-pressed="${st === k}">${ic(k || "buero", 20)}${t}</button>`;
   open(`<div><h2>${esc(nameOf(slot))}, ${dayTxt(day)}</h2><p>${e ? `Zuletzt geändert ${stampLong(e.updated_at)} von ${esc(nameOf(e.updated_by))}` : "Noch nie geändert"}</p></div>
-    <div class="two"><label class="f">Von<input id="von" type="date" value="${day}" required></label><label class="f">Bis<input id="bis" type="date" value="${day}" min="${day}" required></label></div>
+    <div class="two"><label class="f">Von<input id="von" type="date" value="${day}" min="${firstDay()}" max="${lastDay()}" required></label><label class="f">Bis<input id="bis" type="date" value="${day}" min="${day}" max="${lastDay()}" required></label></div>
     <p id="span" aria-live="polite"></p>
     <div class="opts">${Object.entries(STATUS).map(([k, t]) => btn(k, SOFT[k] || t)).join("")}${btn("", "Im Büro")}</div>
     <p class="err" role="alert"></p>
@@ -357,7 +358,7 @@ function editSheet(day, slot) {
   let typed = false;
   text.oninput = () => { typed = true; };
   const span = () => {
-    if (von.value) { bis.min = von.value; bis.max = iso(add(fromIso(von.value), 365)); }
+    if (von.value) bis.min = von.value;
     const n = workDays(von.value, bis.value).length;
     $("#span").textContent = von.value === bis.value ? "Status antippen, er ist sofort gespeichert. Für mehrere Tage zuerst „Bis“ ändern."
       : n ? `Status antippen: Gilt sofort für ${n === 1 ? "einen Arbeitstag" : `${n} Arbeitstage`}. Wochenenden und Feiertage werden übersprungen, vorhandene Einträge überschrieben.` : "";
@@ -368,7 +369,7 @@ function editSheet(day, slot) {
     try {
       if (!von.value || !bis.value) throw new Error("Bitte „Von“ und „Bis“ ausfüllen.");
       if (bis.value < von.value) throw new Error("Bitte prüfen: „Bis“ liegt vor „Von“.");
-      if (bis.value > iso(add(fromIso(von.value), 365))) throw new Error("Bitte höchstens ein Jahr auswählen.");
+      if (von.value < firstDay() || bis.value > lastDay()) throw new Error(`Bitte nur Tage vom ${dayTxt(firstDay())} bis ${dayTxt(lastDay())} wählen.`);
       const days = workDays(von.value, bis.value);
       if (!days.length) throw new Error("Bitte anderen Zeitraum wählen: Darin liegt kein Arbeitstag.");
       close(); store(days, slot, status, note);
