@@ -23,10 +23,11 @@ h1 small{display:block;font-size:13px;font-weight:600;letter-spacing:0;color:var
 .tile{border-radius:16px;padding:10px 2px;background:#fff;display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0}
 .tile .n{font-size:12px;font-weight:700;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 3px}
 .tile .l{font-size:12px;font-weight:800;line-height:1.1;text-align:center;min-height:2.2em;display:flex;align-items:center;max-width:100%;overflow-wrap:anywhere}
-/* Grün = normal da, Rottöne = niemand da (Wunschfrei hell, Krank dunkel) */
-.none{background:#CDEFD3;color:#14572A}.S{background:#FFDDA8;color:#6E3400}.H{background:#D8E8FF;color:#0B3F8F}.U{background:#E4DAFB;color:#4B2FA0}
-.W{background:#FFDADA;color:#8A1520}.K{background:#EF959C;color:#5A0917}.T{background:#FFF3A0;color:#584700}
-.A{background:#B9E6EA;color:#0A4650}.L{background:#E6D5C0;color:#54330F}
+/* Ampel: Grün = im Haus, Gelb bis Orange = arbeitet woanders, Rot = nicht da, Grau = Freitext */
+.none{background:#8FDB9F;color:#0B3D1B}.S{background:#1B6E38;color:#fff}
+.H{background:#FFE45C;color:#463900}.A{background:#FFC02E;color:#432A00}.L{background:#FF9F45;color:#4A2000}
+.K{background:#CF2F3B;color:#fff}.U{background:#F47C7C;color:#3D0508}.W{background:#FFADAA;color:#5E0E12}
+.T{background:#E4E8EE;color:#3A4560}
 .week{flex:1;background:#fff;border-radius:26px 26px 0 0;padding:16px 14px calc(16px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:12px;overflow:hidden}
 .week h2{margin:0;font-size:19px;font-weight:800;line-height:1.15}
 .week h2 small{display:block;font-size:13px;font-weight:600;color:var(--mute)}
