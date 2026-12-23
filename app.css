@@ -72,6 +72,8 @@ dialog::backdrop{background:rgba(27,42,74,.45)}
 .seg{display:flex;background:#EEF1F6;border-radius:14px;padding:4px}
 .seg button{flex:1;height:44px;border-radius:11px;font-size:14px;font-weight:700}
 .seg [aria-pressed=true]{background:#fff}
+.f.code{font-size:18px;gap:8px}.f.code input{height:76px;border:2.5px solid var(--ink);border-radius:16px;font-size:30px;font-weight:700;letter-spacing:.06em;text-align:center;text-transform:uppercase;padding:0 6px}
+.f.code input::placeholder{color:#A9B2C5;font-weight:500}
 .login{margin:auto;width:100%;max-width:400px;padding:24px;display:flex;flex-direction:column;gap:16px}
 .ppl{display:flex;gap:8px}.ppl button{flex:1;border-radius:14px;padding:6px 0;display:flex;justify-content:center}
 .ppl [aria-pressed=true]{box-shadow:0 0 0 3px var(--ink)}

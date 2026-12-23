@@ -458,21 +458,38 @@ async function askPush() {
 
 // ---------- Start ----------
 const pinField = (id, text, ac) => `<label class="f">${text}<input id="${id}" type="password" inputmode="numeric" pattern="[0-9]{6}" minlength="6" maxlength="6" autocomplete="${ac}" title="6 Ziffern" required></label>`;
-function loginView(first = false) {
-  const old = $("#ln")?.value || "";
-  app.innerHTML = `<form class="login"><h1>Wochenplan</h1>${first ? "<p>Gib deinen Startcode ein und denk dir eine PIN aus 6 Ziffern aus. Danach reichen Name und PIN.</p>" : ""}
-    <label class="f">Name<input id="ln" maxlength="16" autocomplete="username" autocapitalize="words" spellcheck="false" required value="${esc(old)}"></label>
-    ${first ? `<label class="f">Startcode<input id="lc" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD-2345" required></label>${pinField("lp", "Neue PIN (6 Ziffern)", "new-password")}${pinField("lq", "PIN wiederholen", "new-password")}`
-      : pinField("lp", "PIN", "current-password")}
-    <p class="err" role="alert"></p><button class="b p">${first ? "PIN speichern und anmelden" : "Anmelden"}</button>
-    <button class="b" type="button" id="sw">${first ? "Zurück zur Anmeldung" : "Zum ersten Mal hier? Startcode eingeben"}</button></form>`;
-  $("#sw").onclick = () => loginView(!first);
+// Ein Handy, auf dem noch niemand angemeldet war, fragt zuerst groß nach dem Startcode. Danach nur noch Name und PIN.
+const KNOWN = "wochenplan-schon-angemeldet";
+const known = () => { try { return !!localStorage.getItem(KNOWN); } catch { return false; } };
+const setKnown = () => { try { localStorage.setItem(KNOWN, "1"); } catch { /* gesperrt */ } };
+// step: "code" = Name und Startcode, "neu" = eigene PIN ausdenken, "pin" = normale Anmeldung
+function loginView(step = known() ? "pin" : "code", v = { name: "", code: "" }, msg = "") {
+  const nameField = `<label class="f">Dein Name<input id="ln" maxlength="16" autocomplete="username" autocapitalize="words" spellcheck="false" required value="${esc(v.name)}"></label>`;
+  const view = {
+    code: ["Willkommen", "Du hast einen Startcode bekommen. Den brauchst du nur dieses eine Mal.", `${nameField}<label class="f code">Startcode<input id="lc" maxlength="12" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="ABCD-2345" required value="${esc(v.code)}"></label>`, "Weiter", "Ich habe schon eine PIN", "pin"],
+    neu: ["Deine eigene PIN", "Denk dir 6 Ziffern aus. Ab jetzt meldest du dich mit deinem Namen und dieser PIN an.", `<input type="text" autocomplete="username" value="${esc(v.name)}" readonly hidden>${pinField("lp", "Neue PIN (6 Ziffern)", "new-password")}${pinField("lq", "PIN wiederholen", "new-password")}`, "PIN speichern und anmelden", "Zurück", "code"],
+    pin: ["Wochenplan", "", `${nameField}${pinField("lp", "PIN (6 Ziffern)", "current-password")}`, "Anmelden", "Neuen Startcode bekommen? Hier eingeben", "code"],
+  }[step];
+  const [title, text, fields, go, other, target] = view;
+  app.innerHTML = `<form class="login"><h1>${title}</h1>${text ? `<p>${text}</p>` : ""}${fields}
+    <p class="err" role="alert">${esc(msg)}</p><button class="b p big">${go}</button><button class="tiny" type="button" id="sw">${other}</button></form>`;
+  const read = () => ({ name: $("#ln") ? $("#ln").value.trim() : v.name, code: $("#lc") ? $("#lc").value.trim() : v.code });
+  $("#sw").onclick = () => loginView(target, read());
   $("form").onsubmit = async (e) => {
-    e.preventDefault(); const b = $("form .p"), err = $(".err", app), name = $("#ln").value.trim(), pin = $("#lp").value;
-    if (first && pin !== $("#lq").value) { err.textContent = "Die beiden PINs sind nicht gleich."; return; }
+    e.preventDefault(); const b = $("form .p"), err = $(".err", app), now = read(), pin = $("#lp")?.value;
+    if (step === "code") {
+      if (now.code.replace(/[^A-Za-z0-9]/g, "").length !== 8) { err.textContent = "Der Startcode hat 8 Zeichen, zum Beispiel ABCD-2345."; return; }
+      loginView("neu", now); $("#lp").focus(); return;
+    }
+    if (step === "neu" && pin !== $("#lq").value) { err.textContent = "Die beiden PINs sind nicht gleich."; return; }
     b.disabled = true; err.textContent = "";
-    try { await api.pin(first ? { art: "start", name, code: $("#lc").value, neu: pin } : { art: "pin", name, pin }); }
-    catch (x) { console.error(x); err.textContent = x.message; b.disabled = false; return; }
+    try { await api.pin(step === "neu" ? { art: "start", name: now.name, code: now.code, neu: pin } : { art: "pin", name: now.name, pin }); }
+    catch (x) {
+      console.error(x);
+      // Der Server prüft den Code erst jetzt. Stimmt er nicht, zurück zur Eingabe.
+      if (step === "neu" && x.message.includes("Startcode")) return loginView("code", now, x.message);
+      err.textContent = x.message; b.disabled = false; return;
+    }
     start();
   };
 }
@@ -483,6 +500,7 @@ async function start() {
   if (!DEMO) {
     const { data } = await api.sb.auth.getSession();
     if (!data.session) return loginView();
+    setKnown();
     if (push.can) { navigator.serviceWorker.register("sw.js").then(() => push.sub()).then((s) => s && push.save(s)).catch(console.warn); }
   }
   await refresh();

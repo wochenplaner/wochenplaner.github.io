@@ -18,7 +18,7 @@ Die Menünamen in Supabase und GitHub können leicht abweichen.
    ```
 6. **`config.js`:** Projekt-URL und den **publishable/anon** key eintragen. Niemals den secret/service_role key.
 7. **GitHub:** Settings → Pages → Branch `main`, Ordner `/ (root)`. Bei privatem Repository braucht Pages einen bezahlten GitHub-Tarif. Ein öffentliches Repository ist hier vertretbar, weil keine Personendaten darin liegen.
-8. Jede Person tippt auf „Zum ersten Mal hier?“, gibt Name und Startcode ein und wählt ihre PIN (6 Ziffern).
+8. Jede Person öffnet die App, gibt Name und Startcode ein und wählt ihre PIN (6 Ziffern). Danach fragt die App auf diesem Handy nur noch nach Name und PIN.
 
 9. **Probe mit zwei Handys:** Eintrag auf einem ändern, er muss auf dem anderen nach wenigen Sekunden erscheinen (spätestens nach einer Minute).
 
