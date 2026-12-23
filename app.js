@@ -43,13 +43,13 @@ function easter(y) {
   return new Date(y, Math.floor(n / 31) - 1, (n % 31) + 1);
 }
 const holCache = {};
-function holiday(d) { // Hessen
+function holiday(d) { // Hessen, dazu die beiden freien Tage 24.12. und 31.12.
   const y = d.getFullYear();
   if (!holCache[y]) {
     const E = easter(y), h = (holCache[y] = {});
     [[new Date(y, 0, 1), "Neujahr"], [add(E, -2), "Karfreitag"], [add(E, 1), "Ostermontag"], [new Date(y, 4, 1), "Tag der Arbeit"],
      [add(E, 39), "Christi Himmelfahrt"], [add(E, 50), "Pfingstmontag"], [add(E, 60), "Fronleichnam"],
-     [new Date(y, 9, 3), "Tag der Deutschen Einheit"], [new Date(y, 11, 25), "1. Weihnachtstag"], [new Date(y, 11, 26), "2. Weihnachtstag"],
+     [new Date(y, 9, 3), "Tag der Deutschen Einheit"], [new Date(y, 11, 24), "Heiligabend"], [new Date(y, 11, 25), "1. Weihnachtstag"], [new Date(y, 11, 26), "2. Weihnachtstag"], [new Date(y, 11, 31), "Silvester"],
     ].forEach(([x, n]) => { h[iso(x)] = n; });
   }
   return holCache[y][iso(d)];
