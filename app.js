@@ -55,6 +55,12 @@ function holiday(d) { // Hessen, dazu die beiden freien Tage 24.12. und 31.12.
   return holCache[y][iso(d)];
 }
 const isWork = (d) => d.getDay() % 6 !== 0 && !holiday(d);
+function workDays(from, to) { // nur Arbeitstage, höchstens ein Jahr
+  const out = [];
+  if (!from || !to) return out;
+  for (let d = fromIso(from), i = 0; iso(d) <= to && i < 366; d = add(d, 1), i++) if (isWork(d)) out.push(iso(d));
+  return out;
+}
 const hm = (d) => `${p2(d.getHours())}:${p2(d.getMinutes())}`;
 const stampShort = (t) => { const d = new Date(t); return iso(d) === iso(new Date()) ? hm(d) : `${d.getDate()}.${d.getMonth() + 1}.`; };
 function stampLong(t) {
@@ -95,12 +101,14 @@ function demoApi() {
       S.me = db.me; S.members = db.members; S.entries = { ...db.entries }; S.seen = db.seen[db.me] || 0;
       S.unseen = db.log.filter((l) => l.slot === db.me && l.changed_by !== db.me && l.id > S.seen).length;
     },
-    async set(day, slot, status, note) {
-      const db = read(), k = ek(day, slot), o = db.entries[k] || {};
-      if ((o.status || null) === status && (o.note || null) === note) return;
-      const at = new Date().toISOString();
-      db.entries[k] = { status, note, updated_at: at, updated_by: db.me };
-      db.log.push({ id: db.log.length + 1, day, slot, old_status: o.status || null, old_note: o.note || null, new_status: status, new_note: note, changed_by: db.me, changed_at: at });
+    async set(days, slot, status, note) {
+      const db = read(), at = new Date().toISOString();
+      for (const day of days) {
+        const k = ek(day, slot), o = db.entries[k] || {};
+        if ((o.status || null) === status && (o.note || null) === note) continue;
+        db.entries[k] = { status, note, updated_at: at, updated_by: db.me };
+        db.log.push({ id: db.log.length + 1, day, slot, old_status: o.status || null, old_note: o.note || null, new_status: status, new_note: note, changed_by: db.me, changed_at: at });
+      }
       write(db);
     },
     async log({ day, slot, before, limit }) {
@@ -139,8 +147,8 @@ function liveApi() {
       S.members = Object.fromEntries(m.map((x) => [x.slot, x]));
       S.entries = Object.fromEntries([...now, ...e].map((x) => [ek(x.day, x.slot), x]));
     },
-    async set(day, slot, status, note) {
-      const id = ok(await sb.rpc("set_entry", { p_day: day, p_slot: slot, p_status: status, p_note: note }));
+    async set(days, slot, status, note) {
+      const id = ok(await sb.rpc("set_entries", { p_days: days, p_slot: slot, p_status: status, p_note: note }));
       // Push ist Zugabe: scheitert sie, bleibt die Änderung trotzdem gespeichert.
       if (id && slot !== S.me && CFG.VAPID_PUBLIC) sb.functions.invoke("push", { body: { id } }).catch(() => {});
     },
@@ -319,6 +327,8 @@ function editSheet(day, slot) {
   open(`<div><h2>${esc(nameOf(slot))}, ${dayTxt(day)}</h2><p>${e ? `Zuletzt geändert ${stampLong(e.updated_at)} von ${esc(nameOf(e.updated_by))}` : "Noch nie geändert"}</p></div>
     <div class="opts">${Object.entries(STATUS).map(([k, t]) => btn(k, t)).join("")}${btn("", "Normal, im Büro")}</div>
     <label class="f">Freitext (wenn nichts davon passt, oder als Zusatz)<input id="note" maxlength="60" autocomplete="off" placeholder="z. B. Arzt 10 Uhr" value="${esc(e?.note)}"></label>
+    <div class="two"><label class="f">Von<input id="von" type="date" value="${day}" required></label><label class="f">Bis<input id="bis" type="date" value="${day}" min="${day}" required></label></div>
+    <p id="span" aria-live="polite"></p>
     <p class="err" role="alert"></p>
     <div class="two"><button class="b" data-close>Abbrechen</button><button class="b p" id="save">Speichern</button></div>
     <h3>Verlauf</h3><ul class="log" id="hist"><li>Lädt …</li></ul>`);
@@ -327,11 +337,26 @@ function editSheet(day, slot) {
     st = b.dataset.st; if (!st) $("#note").value = "";
     sheet.querySelectorAll("[data-st]").forEach((x) => x.setAttribute("aria-pressed", x === b));
   };
+  const von = $("#von"), bis = $("#bis");
+  const span = () => {
+    if (von.value) { bis.min = von.value; bis.max = iso(add(fromIso(von.value), 365)); }
+    const n = workDays(von.value, bis.value).length;
+    $("#span").textContent = von.value === bis.value ? "Nur dieser Tag. Für mehrere Tage „Bis“ ändern."
+      : n ? `Gilt für ${n === 1 ? "einen Arbeitstag" : `${n} Arbeitstage`}. Wochenenden und Feiertage werden übersprungen, vorhandene Einträge überschrieben.` : "";
+  };
+  von.onchange = () => { if (von.value && (!bis.value || bis.value < von.value)) bis.value = von.value; span(); };
+  bis.onchange = span; span();
   $("#save").onclick = (ev) => busy(ev.currentTarget, async () => {
+    if (!von.value || !bis.value) throw new Error("Bitte „Von“ und „Bis“ ausfüllen.");
+    if (bis.value < von.value) throw new Error("Bitte prüfen: „Bis“ liegt vor „Von“.");
+    if (bis.value > iso(add(fromIso(von.value), 365))) throw new Error("Bitte höchstens ein Jahr auswählen.");
+    const days = workDays(von.value, bis.value);
+    if (!days.length) throw new Error("Bitte anderen Zeitraum wählen: Darin liegt kein Arbeitstag.");
     const note = $("#note").value.trim() || null;
     const base = st === "T" ? "" : st;
-    await api.set(day, slot, base || (note ? "T" : null), note);
+    await api.set(days, slot, base || (note ? "T" : null), note);
     close(); await refresh();
+    if (days.length > 1) toast(`${days.length} Arbeitstage gespeichert: ${dayTxt(days[0])} bis ${dayTxt(days.at(-1))}`);
   });
   api.log({ day, slot, limit: 50 }).then((r) => { const h = $("#hist"); if (h) h.innerHTML = r.map((l) => logItem(l)).join("") || "<li>Keine Änderungen</li>"; })
     .catch(() => { const h = $("#hist"); if (h) h.innerHTML = "<li>Verlauf konnte nicht geladen werden</li>"; });

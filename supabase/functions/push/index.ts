@@ -35,7 +35,7 @@ Deno.serve(async (req) => {
       .update({ pushed_at: new Date().toISOString() })
       .eq("id", id).eq("changed_by", me.slot).neq("slot", me.slot).is("pushed_at", null)
       .gt("changed_at", new Date(Date.now() - 10 * 60_000).toISOString())
-      .select("day,slot").maybeSingle();
+      .select("day,slot,changed_at").maybeSingle();
     if (error) throw error;
     if (!log) return reply(200, { sent: 0 });
 
@@ -43,12 +43,22 @@ Deno.serve(async (req) => {
     if (!target?.user_id) return reply(200, { sent: 0 });
     const { data: subs } = await db.from("push_subs").select("endpoint,p256dh,auth").eq("user_id", target.user_id);
 
+    // Ein Zeitraum wird in einem Rutsch gespeichert, alle Tage tragen dieselbe Zeit. Daraus wird eine einzige Nachricht.
+    const { data: rest, error: e2 } = await db.from("change_log")
+      .update({ pushed_at: new Date().toISOString() })
+      .eq("changed_by", me.slot).eq("slot", log.slot).eq("changed_at", log.changed_at).is("pushed_at", null)
+      .select("day");
+    if (e2) throw e2;
+    const tage = [log.day, ...(rest ?? []).map((x) => x.day)].sort();
+    const kurz = (t: string) => { const [, m, d] = t.split("-"); return `${Number(d)}.${Number(m)}.`; };
+
     // Bewusst ohne Status: "Krank" gehört nicht auf den Sperrbildschirm.
-    const [, m, d] = log.day.split("-");
     const payload = JSON.stringify({
       title: "Dein Plan wurde geändert",
-      body: `${me.name} hat deinen Eintrag für den ${Number(d)}.${Number(m)}. geändert.`,
-      tag: `plan-${log.day}`,
+      body: tage.length > 1
+        ? `${me.name} hat deine Einträge vom ${kurz(tage[0])} bis ${kurz(tage[tage.length - 1])} geändert.`
+        : `${me.name} hat deinen Eintrag für den ${kurz(log.day)} geändert.`,
+      tag: `plan-${tage[0]}`,
     });
     const results = await Promise.all((subs ?? []).map(async (s) => {
       try {

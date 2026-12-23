@@ -61,7 +61,8 @@ dialog::backdrop{background:rgba(27,42,74,.45)}
 .opts [aria-pressed=true]{box-shadow:0 0 0 2px #fff,0 0 0 5px var(--ink)}
 .f{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:700}
 .f input{height:48px;border-radius:12px;border:1.5px solid #8A95AD;background:#fff;padding:0 14px;font-size:16px;font-weight:500;width:100%}
-.two{display:flex;gap:8px}.two>*{flex:1}
+.two{display:flex;gap:8px}.two>*{flex:1;min-width:0}
+.f input[type=date]{-webkit-appearance:none;appearance:none;min-width:0;padding:0 10px;text-align:left}
 .b{min-height:50px;border-radius:14px;background:#EEF1F6;font-size:15px;font-weight:700;padding:0 14px}
 .b.p{background:var(--ink);color:#fff}.b:disabled{opacity:.55}
 .log{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
