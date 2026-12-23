@@ -79,3 +79,8 @@ dialog::backdrop{background:rgba(27,42,74,.45)}
 #toast.on{opacity:1;transform:none}
 @media (max-width:350px){.cell .l{font-size:10px;letter-spacing:-.35px}.pane{grid-template-columns:42px repeat(5,minmax(0,1fr));gap:4px}}
 @media (prefers-reduced-motion:reduce){.track.go,#toast{transition:none}}
+.ask{display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px}
+.ask span{width:72px;height:72px;border-radius:24px;background:#FFDDA8;color:#6E3400;display:flex;align-items:center;justify-content:center}
+.big{min-height:60px;font-size:18px}
+.tiny{align-self:center;min-width:64px;min-height:44px;font-size:13px;font-weight:600;color:var(--mute);text-decoration:underline}
+.sh:focus{outline:none}

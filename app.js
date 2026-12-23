@@ -314,7 +314,7 @@ app.addEventListener("click", (e) => {
 });
 
 // ---------- Fenster ----------
-function open(html) { sheet.innerHTML = `<div class="sh">${html}</div>`; if (!sheet.open) sheet.showModal(); sheet.scrollTop = 0; }
+function open(html) { sheet.innerHTML = `<div class="sh" tabindex="-1" autofocus>${html}</div>`; if (!sheet.open) sheet.showModal(); sheet.firstChild.focus({ preventScroll: true }); sheet.scrollTop = 0; }
 const close = () => sheet.close();
 sheet.addEventListener("click", (e) => { if (e.target === sheet || e.target.closest("[data-close]")) close(); });
 const fail = (e) => { const p = $(".err", sheet); if (p) p.textContent = e?.message && /[äöü]|bitte/i.test(e.message) ? e.message : "Das hat nicht geklappt. Bitte Verbindung prüfen und nochmal versuchen."; };
@@ -322,44 +322,66 @@ async function busy(btn, fn) { btn.disabled = true; try { await fn(); } catch (e
 const logItem = (l, withWho) => `<li class="${withWho && l.slot === S.me && l.changed_by !== S.me && l.id > S.seen ? "new" : ""}">${withWho ? `${esc(nameOf(l.slot))}, ${dayTxt(l.day)}: ` : ""}${esc(label(l.old_status, l.old_note))} → ${esc(label(l.new_status, l.new_note))}<small>${stampLong(l.changed_at)} von ${esc(nameOf(l.changed_by))}</small></li>`;
 
 function editSheet(day, slot) {
-  const e = S.entries[ek(day, slot)]; let st = e?.status || "";
-  const btn = (k, t) => `<button type="button" class="${k || "none"}" data-st="${k}" aria-pressed="${st === k || (!k && st === "T")}">${ic(k || "buero", 20)}${t}</button>`;
+  const e = S.entries[ek(day, slot)], st = e?.status || "";
+  const btn = (k, t) => `<button type="button" class="${k || "none"}" data-st="${k}" aria-pressed="${st === k}">${ic(k || "buero", 20)}${t}</button>`;
   open(`<div><h2>${esc(nameOf(slot))}, ${dayTxt(day)}</h2><p>${e ? `Zuletzt geändert ${stampLong(e.updated_at)} von ${esc(nameOf(e.updated_by))}` : "Noch nie geändert"}</p></div>
-    <div class="opts">${Object.entries(STATUS).map(([k, t]) => btn(k, t)).join("")}${btn("", "Normal, im Büro")}</div>
-    <label class="f">Freitext (wenn nichts davon passt, oder als Zusatz)<input id="note" maxlength="60" autocomplete="off" placeholder="z. B. Arzt 10 Uhr" value="${esc(e?.note)}"></label>
     <div class="two"><label class="f">Von<input id="von" type="date" value="${day}" required></label><label class="f">Bis<input id="bis" type="date" value="${day}" min="${day}" required></label></div>
     <p id="span" aria-live="polite"></p>
+    <div class="opts">${Object.entries(STATUS).map(([k, t]) => btn(k, t)).join("")}${btn("", "Normal, im Büro")}</div>
     <p class="err" role="alert"></p>
-    <div class="two"><button class="b" data-close>Abbrechen</button><button class="b p" id="save">Speichern</button></div>
+    <label class="f">Freitext (allein, oder erst Text und dann Status antippen)<input id="note" maxlength="60" autocomplete="off" enterkeyhint="done" placeholder="z. B. Arzt 10 Uhr" value="${esc(e?.note)}"></label>
+    <div class="two"><button class="b" data-close>Schließen</button><button class="b p" id="save">Text speichern</button></div>
     <h3>Verlauf</h3><ul class="log" id="hist"><li>Lädt …</li></ul>`);
-  $(".opts", sheet).onclick = (ev) => {
-    const b = ev.target.closest("[data-st]"); if (!b) return;
-    st = b.dataset.st; if (!st) $("#note").value = "";
-    sheet.querySelectorAll("[data-st]").forEach((x) => x.setAttribute("aria-pressed", x === b));
-  };
-  const von = $("#von"), bis = $("#bis");
+  const von = $("#von"), bis = $("#bis"), text = $("#note");
+  let typed = false;
+  text.oninput = () => { typed = true; };
   const span = () => {
     if (von.value) { bis.min = von.value; bis.max = iso(add(fromIso(von.value), 365)); }
     const n = workDays(von.value, bis.value).length;
-    $("#span").textContent = von.value === bis.value ? "Nur dieser Tag. Für mehrere Tage „Bis“ ändern."
-      : n ? `Gilt für ${n === 1 ? "einen Arbeitstag" : `${n} Arbeitstage`}. Wochenenden und Feiertage werden übersprungen, vorhandene Einträge überschrieben.` : "";
+    $("#span").textContent = von.value === bis.value ? "Status antippen, er ist sofort gespeichert. Für mehrere Tage zuerst „Bis“ ändern."
+      : n ? `Status antippen: Gilt sofort für ${n === 1 ? "einen Arbeitstag" : `${n} Arbeitstage`}. Wochenenden und Feiertage werden übersprungen, vorhandene Einträge überschrieben.` : "";
   };
   von.onchange = () => { if (von.value && (!bis.value || bis.value < von.value)) bis.value = von.value; span(); };
   bis.onchange = span; span();
-  $("#save").onclick = (ev) => busy(ev.currentTarget, async () => {
-    if (!von.value || !bis.value) throw new Error("Bitte „Von“ und „Bis“ ausfüllen.");
-    if (bis.value < von.value) throw new Error("Bitte prüfen: „Bis“ liegt vor „Von“.");
-    if (bis.value > iso(add(fromIso(von.value), 365))) throw new Error("Bitte höchstens ein Jahr auswählen.");
-    const days = workDays(von.value, bis.value);
-    if (!days.length) throw new Error("Bitte anderen Zeitraum wählen: Darin liegt kein Arbeitstag.");
-    const note = $("#note").value.trim() || null;
-    const base = st === "T" ? "" : st;
-    await api.set(days, slot, base || (note ? "T" : null), note);
-    close(); await refresh();
-    if (days.length > 1) toast(`${days.length} Arbeitstage gespeichert: ${dayTxt(days[0])} bis ${dayTxt(days.at(-1))}`);
-  });
+  const save = (status, note) => {
+    try {
+      if (!von.value || !bis.value) throw new Error("Bitte „Von“ und „Bis“ ausfüllen.");
+      if (bis.value < von.value) throw new Error("Bitte prüfen: „Bis“ liegt vor „Von“.");
+      if (bis.value > iso(add(fromIso(von.value), 365))) throw new Error("Bitte höchstens ein Jahr auswählen.");
+      const days = workDays(von.value, bis.value);
+      if (!days.length) throw new Error("Bitte anderen Zeitraum wählen: Darin liegt kein Arbeitstag.");
+      close(); store(days, slot, status, note);
+    } catch (x) { fail(x); }
+  };
+  $(".opts", sheet).onclick = (ev) => {
+    const k = ev.target.closest("[data-st]")?.dataset.st; if (k === undefined) return;
+    // Alter Zusatztext gehört zum alten Status: nur mitnehmen, wenn er neu getippt wurde oder der Status bleibt.
+    save(k || null, k && (typed || k === st) ? text.value.trim() || null : null);
+  };
+  const saveText = () => {
+    const note = text.value.trim() || null, base = st === "T" ? "" : st;
+    if (!note && !e?.note) return fail(new Error("Bitte einen Text eingeben."));
+    save(base || (note ? "T" : null), note);
+  };
+  $("#save").onclick = saveText;
+  text.onkeydown = (ev) => { if (ev.key === "Enter") { ev.preventDefault(); saveText(); } };
   api.log({ day, slot, limit: 50 }).then((r) => { const h = $("#hist"); if (h) h.innerHTML = r.map((l) => logItem(l)).join("") || "<li>Keine Änderungen</li>"; })
     .catch(() => { const h = $("#hist"); if (h) h.innerHTML = "<li>Verlauf konnte nicht geladen werden</li>"; });
+}
+// Erst anzeigen, dann senden: der Eintrag steht ohne Wartezeit im Plan. Klappt das Senden nicht, kommt der alte Stand zurück.
+async function store(days, slot, status, note) {
+  const at = new Date().toISOString(), alt = S.entries;
+  S.entries = { ...alt };
+  days.forEach((d) => { const k = ek(d, slot); if (status || alt[k]) S.entries[k] = { day: d, slot, status, note, updated_at: at, updated_by: S.me }; });
+  render();
+  try {
+    await api.set(days, slot, status, note);
+    toast(days.length > 1 ? `Gespeichert: ${days.length} Arbeitstage, ${dayTxt(days[0])} bis ${dayTxt(days.at(-1))}` : `Gespeichert: ${nameOf(slot)}, ${dayTxt(days[0])}`);
+  } catch (x) {
+    console.error(x); S.entries = alt; render();
+    toast("Nicht gespeichert. Bitte Verbindung prüfen und nochmal antippen.");
+  }
+  await refresh();
 }
 async function logSheet(mine = S.unseen > 0) {
   open(`<h2>Änderungen</h2><div class="seg"><button data-m="0" aria-pressed="${!mine}">Alle</button><button data-m="1" aria-pressed="${mine}">Meine Einträge</button></div>
@@ -411,6 +433,25 @@ async function meSheet() {
 }
 async function logout() { await push.off().catch(() => {}); await api.sb.auth.signOut({ scope: "local" }); location.reload(); }
 
+// ---------- Push-Frage beim Start ----------
+const ASK = "schichtplan-push-spaeter";
+async function askPush() {
+  if (DEMO || sheet.open || !CFG.VAPID_PUBLIC) return;
+  try { if (Date.now() < +localStorage.getItem(ASK)) return; } catch { /* gesperrt */ }
+  const later = () => { try { localStorage.setItem(ASK, Date.now() + 7 * 864e5); } catch { /* gesperrt */ } close(); };
+  const ios = /iP(hone|ad|od)/.test(navigator.userAgent), home = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+  if (!push.can) {
+    if (!ios || home) return;
+    open(`<h2>Benachrichtigungen aufs iPhone</h2><p>Damit du erfährst, wenn jemand deinen Eintrag ändert: unten auf „Teilen“ tippen, dann „Zum Home-Bildschirm“. Danach die App immer von dort öffnen.</p><button class="b p" id="ja">Verstanden</button>`);
+    $("#ja").onclick = later; return;
+  }
+  if (Notification.permission === "denied" || (await push.sub().catch(() => null)) || sheet.open) return;
+  open(`<div class="ask"><span aria-hidden="true">${ic("bell", 34)}</span><h2>Benachrichtigungen einschalten?</h2><p>Dein Handy meldet sich, wenn jemand <b>deinen</b> Eintrag ändert. Bei Änderungen der anderen bleibt es still.</p></div>
+    <p class="err" role="alert"></p><button class="b p big" id="ja">Ja, einschalten</button><button class="tiny" id="nein">Nein</button>`);
+  $("#nein").onclick = later;
+  $("#ja").onclick = (e) => busy(e.currentTarget, async () => { await push.on(); close(); toast("Benachrichtigungen sind an."); });
+}
+
 // ---------- Start ----------
 const pinField = (id, text, ac) => `<label class="f">${text}<input id="${id}" type="password" inputmode="numeric" pattern="[0-9]{6}" minlength="6" maxlength="6" autocomplete="${ac}" title="6 Ziffern" required></label>`;
 function loginView(first = false) {
@@ -441,7 +482,7 @@ async function start() {
     if (push.can) { navigator.serviceWorker.register("sw.js").then(() => push.sub()).then((s) => s && push.save(s)).catch(console.warn); }
   }
   await refresh();
-  if (S.me) api.listen(() => refresh());
+  if (S.me) { api.listen(() => refresh()); askPush(); }
 }
 if (!DEMO) api.sb.auth.onAuthStateChange((ev) => { if (ev === "SIGNED_OUT" && S.me) location.reload(); });
 document.addEventListener("visibilitychange", () => { if (!document.hidden && S.me) refresh(); });
