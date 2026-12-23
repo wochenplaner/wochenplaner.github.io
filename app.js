@@ -70,7 +70,7 @@ function stampLong(t) {
 }
 
 // ---------- Zustand ----------
-const S = { me: null, members: {}, entries: {}, week: monday(new Date()), unseen: 0, seen: 0, error: "", from: null, to: null };
+const S = { me: null, all: false, members: {}, entries: {}, week: monday(new Date()), unseen: 0, seen: 0, error: "", from: null, to: null };
 const nameOf = (slot) => (slot ? S.members[slot]?.name || `Name ${slot}` : "Verwaltung");
 const SLOTS = [1, 2, 3, 4, 5, 6, 7, 8];
 const ek = (day, slot) => `${day}_${slot}`;
@@ -98,7 +98,7 @@ function demoApi() {
   return {
     async load() {
       const db = read();
-      S.me = db.me; S.members = db.members; S.entries = { ...db.entries }; S.seen = db.seen[db.me] || 0;
+      S.me = db.me; S.all = db.me === 1; S.members = db.members; S.entries = { ...db.entries }; S.seen = db.seen[db.me] || 0;
       S.unseen = db.log.filter((l) => l.slot === db.me && l.changed_by !== db.me && l.id > S.seen).length;
     },
     async set(days, slot, status, note) {
@@ -133,12 +133,16 @@ function liveApi() {
       if (!S.me) return;
       const from = iso(add(S.week, -35)), to = iso(add(S.week, 41)), t = new Date();
       const cols = "day,slot,status,note,updated_at,updated_by";
-      const [m, e, now, r] = (await Promise.all([
+      // Wer alle Änderungen sehen darf, entscheidet die Datenbank. Im Zweifel: nur die eigenen.
+      const [all, ...rest] = await Promise.all([
+        sb.rpc("sieht_alles"),
         sb.from("members").select("slot,name,avatar"),
         sb.from("entries").select(cols).gte("day", from).lte("day", to),
         sb.from("entries").select(cols).gte("day", iso(t)).lte("day", iso(add(t, 14))),
         sb.from("read_state").select("seen_log").maybeSingle(),
-      ])).map(ok);
+      ]);
+      const [m, e, now, r] = rest.map(ok);
+      S.all = all.data === true;
       S.seen = r?.seen_log || 0;
       const c = await sb.from("change_log").select("id", { count: "exact", head: true })
         .eq("slot", S.me).gt("id", S.seen).or(`changed_by.is.null,changed_by.neq.${S.me}`);
@@ -322,7 +326,7 @@ async function busy(btn, fn) { btn.disabled = true; try { await fn(); } catch (e
 const logItem = (l, withWho) => `<li class="${withWho && l.slot === S.me && l.changed_by !== S.me && l.id > S.seen ? "new" : ""}">${withWho ? `${esc(nameOf(l.slot))}, ${dayTxt(l.day)}: ` : ""}${esc(label(l.old_status, l.old_note))} → ${esc(label(l.new_status, l.new_note))}<small>${stampLong(l.changed_at)} von ${esc(nameOf(l.changed_by))}</small></li>`;
 
 function editSheet(day, slot) {
-  const e = S.entries[ek(day, slot)], st = e?.status || "";
+  const e = S.entries[ek(day, slot)], st = e?.status || "", history = S.all || slot === S.me;
   const btn = (k, t) => `<button type="button" class="${k || "none"}" data-st="${k}" aria-pressed="${st === k}">${ic(k || "buero", 20)}${t}</button>`;
   open(`<div><h2>${esc(nameOf(slot))}, ${dayTxt(day)}</h2><p>${e ? `Zuletzt geändert ${stampLong(e.updated_at)} von ${esc(nameOf(e.updated_by))}` : "Noch nie geändert"}</p></div>
     <div class="two"><label class="f">Von<input id="von" type="date" value="${day}" required></label><label class="f">Bis<input id="bis" type="date" value="${day}" min="${day}" required></label></div>
@@ -331,7 +335,7 @@ function editSheet(day, slot) {
     <p class="err" role="alert"></p>
     <label class="f">Freitext (allein, oder erst Text und dann Status antippen)<input id="note" maxlength="60" autocomplete="off" enterkeyhint="done" placeholder="z. B. Arzt 10 Uhr" value="${esc(e?.note)}"></label>
     <div class="two"><button class="b" data-close>Schließen</button><button class="b p" id="save">Text speichern</button></div>
-    <h3>Verlauf</h3><ul class="log" id="hist"><li>Lädt …</li></ul>`);
+    ${history ? '<h3>Verlauf</h3><ul class="log" id="hist"><li>Lädt …</li></ul>' : ""}`);
   const von = $("#von"), bis = $("#bis"), text = $("#note");
   let typed = false;
   text.oninput = () => { typed = true; };
@@ -365,7 +369,7 @@ function editSheet(day, slot) {
   };
   $("#save").onclick = saveText;
   text.onkeydown = (ev) => { if (ev.key === "Enter") { ev.preventDefault(); saveText(); } };
-  api.log({ day, slot, limit: 50 }).then((r) => { const h = $("#hist"); if (h) h.innerHTML = r.map((l) => logItem(l)).join("") || "<li>Keine Änderungen</li>"; })
+  if (history) api.log({ day, slot, limit: 50 }).then((r) => { const h = $("#hist"); if (h) h.innerHTML = r.map((l) => logItem(l)).join("") || "<li>Keine Änderungen</li>"; })
     .catch(() => { const h = $("#hist"); if (h) h.innerHTML = "<li>Verlauf konnte nicht geladen werden</li>"; });
 }
 // Erst anzeigen, dann senden: der Eintrag steht ohne Wartezeit im Plan. Klappt das Senden nicht, kommt der alte Stand zurück.
@@ -383,10 +387,10 @@ async function store(days, slot, status, note) {
   }
   await refresh();
 }
-async function logSheet(mine = S.unseen > 0) {
-  open(`<h2>Änderungen</h2><div class="seg"><button data-m="0" aria-pressed="${!mine}">Alle</button><button data-m="1" aria-pressed="${mine}">Meine Einträge</button></div>
+async function logSheet(mine = !S.all || S.unseen > 0) {
+  open(`<h2>${S.all ? "Änderungen" : "Änderungen an deinen Einträgen"}</h2>${S.all ? `<div class="seg"><button data-m="0" aria-pressed="${!mine}">Alle</button><button data-m="1" aria-pressed="${mine}">Meine Einträge</button></div>` : ""}
     <p class="err" role="alert"></p><ul class="log" id="all"></ul><button class="b" id="more" hidden>Ältere laden</button><button class="b p" data-close>Schließen</button>`);
-  $(".seg", sheet).onclick = (e) => { const b = e.target.closest("[data-m]"); if (b) logSheet(b.dataset.m === "1"); };
+  if (S.all) $(".seg", sheet).onclick = (e) => { const b = e.target.closest("[data-m]"); if (b) logSheet(b.dataset.m === "1"); };
   const list = $("#all"), more = $("#more"); let last = null;
   const page = async () => {
     const r = await api.log({ slot: mine ? S.me : null, before: last, limit: 30 });

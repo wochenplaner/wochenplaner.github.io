@@ -9,7 +9,7 @@ Solange `config.js` leer ist, läuft die App als Demo, nur im eigenen Browser.
 Die Menünamen in Supabase und GitHub können leicht abweichen.
 
 1. **Supabase-Projekt** anlegen, Region **Frankfurt (eu-central-1)**.
-2. **SQL Editor:** Inhalt von `supabase/setup.sql` einfügen und einmal ausführen, danach genauso `supabase/pin.sql`, `supabase/acht.sql` und `supabase/zeitraum.sql`.
+2. **SQL Editor:** Inhalt von `supabase/setup.sql` einfügen und einmal ausführen, danach genauso `supabase/pin.sql`, `supabase/acht.sql`, `supabase/zeitraum.sql` und `supabase/protokoll.sql`.
 3. **Authentication → Sign In / Providers:** „Allow new users to sign up“ **ausschalten**, Mindestlänge für Passwörter auf 12 setzen.
 4. **Edge Functions:** neue Funktion **`anmelden`**, Inhalt von `supabase/functions/anmelden/index.ts`, „Verify JWT“ ausschalten. Unter Secrets `APP_ORIGIN` eintragen (z. B. `https://konto.github.io`, ohne Pfad).
 5. **SQL Editor:** die acht Namen eintragen. Heraus kommt zu jedem ein Startcode, 14 Tage gültig. Nur dort ausführen, nicht in eine Datei im Repository schreiben:
@@ -50,6 +50,7 @@ select neuer_startcode(3);
 - Ohne Login und Zuordnung zu einem Platz ist nichts lesbar.
 - Geschrieben wird nur über `set_entry` und `set_entries` (Zeitraum). Wer und wann setzt die Datenbank, nicht das Handy.
 - Das Protokoll kann in der App niemand ändern oder löschen. Wer Zugang zum Supabase-Projekt hat, kann alles sehen und ändern. Dieses Konto mit Zwei-Faktor-Anmeldung sichern.
+- Jede Person sieht im Protokoll nur Änderungen an den eigenen Einträgen. Genau ein Platz darf alles sehen, festgelegt im SQL Editor: `select protokoll_alles(PLATZ);`
 - Push-Nachrichten nennen keinen Status.
 - **„Krank“ ist ein Gesundheitsdatum** (Art. 9 DSGVO). Bei Nutzung im Betrieb vorher mit Arbeitgeber bzw. Datenschutz klären: Rechtsgrundlage, Auftragsverarbeitung mit Supabase und Löschfrist.
 - Das Protokoll wächst unbegrenzt. Altes löschen (im SQL Editor): `delete from change_log where changed_at < now() - interval '12 months';`
