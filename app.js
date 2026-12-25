@@ -72,7 +72,10 @@ function stampLong(t) {
 }
 
 // ---------- Zustand ----------
-const S = { me: null, all: false, members: {}, entries: {}, week: monday(new Date()), unseen: 0, seen: 0, error: "", from: null, to: null };
+// Startwoche: am Wochenende schon die nächste, passend zu den Kacheln.
+const homeWeek = () => { const n = new Date(); return monday(n.getDay() % 6 ? n : add(n, 2)); };
+let home = homeWeek();
+const S = { me: null, all: false, members: {}, entries: {}, week: home, unseen: 0, seen: 0, error: "", from: null, to: null };
 // Sichtbar: eine Woche zurück bis drei Wochen voraus.
 const BACK = 1, AHEAD = 3;
 const inRange = (w) => { const m = monday(new Date()); return iso(w) >= iso(add(m, -7 * BACK)) && iso(w) <= iso(add(m, 7 * AHEAD)); };
@@ -95,7 +98,7 @@ function demoApi() {
     };
     [[0, 1, "H"], [1, 1, "H"], [2, 1, "S"], [0, 2, "U"], [1, 2, "U"], [2, 2, "U"], [3, 2, "U"], [0, 3, "S"], [1, 3, "S"], [3, 3, "H"], [0, 4, "W"], [1, 5, "H"]]
       .forEach(([i, s, st], n) => put(i, s, st, null, s, 120 - n * 6));
-    put(3, 4, "K", null, 4, 5); put(2, 5, "T", "Arzt 10 Uhr", 5, 3); put(3, 1, "S", "bis 20 Uhr", 3, 1);
+    put(3, 4, "K", null, 4, 5); put(2, 5, "T", "ab 10 Uhr da", 5, 3); put(3, 1, "S", "bis 20 Uhr", 3, 1);
     return db;
   };
   const read = () => { try { const x = JSON.parse(localStorage.getItem(KEY)); if (x) return (mem = x); } catch { /* gesperrt */ } return mem || (mem = seed()); };
@@ -249,8 +252,10 @@ function render() {
   const now = new Date(); let d = add(now, 0);
   while (!isWork(d)) d = add(d, 1);
   const isToday = iso(d) === iso(now), why = holiday(now);
-  if (!inRange(S.week)) S.week = monday(now); // App lief über das Wochenende weiter
-  const w = S.week, end = add(w, 4), cur = iso(w) === iso(monday(now));
+  const h = homeWeek(); // App lief weiter: Wer auf der Startwoche stand, rückt mit.
+  if (iso(h) !== iso(home)) { if (iso(S.week) === iso(home)) S.week = h; home = h; }
+  if (!inRange(S.week)) S.week = h;
+  const w = S.week, end = add(w, 4), cur = iso(w) === iso(h);
   app.innerHTML = `<div class="top"><div class="bar"><h1>${isToday ? "" : `<small>${why ? `Heute: ${why}. ` : ""}Nächster Arbeitstag:</small>`}${isToday ? "Heute, " : ""}${DOW[d.getDay()]} ${d.getDate()}. ${MON[d.getMonth()]}</h1>
     <div class="acts"><button class="ib" data-act="log" aria-label="Änderungen${S.unseen ? `, ${S.unseen} neue für dich` : ""}">${ic("bell", 22)}${S.unseen ? `<span class="badge">${S.unseen > 99 ? "99+" : S.unseen}</span>` : ""}</button>
     <button class="ib" data-act="me" aria-label="Mein Profil: ${esc(nameOf(S.me))}">${avatar(S.me, "s")}</button></div></div>
@@ -331,7 +336,7 @@ app.addEventListener("click", (e) => {
   const c = e.target.closest("[data-day]"); if (c) return editSheet(c.dataset.day, +c.dataset.slot);
   const a = e.target.closest("[data-act]")?.dataset.act;
   if (a === "prev") slide(-1); else if (a === "next") slide(1);
-  else if (a === "now") { S.week = monday(new Date()); render(); refresh(); }
+  else if (a === "now") { S.week = homeWeek(); render(); refresh(); }
   else if (a === "log") logSheet(); else if (a === "me") meSheet(); else if (a === "wish") wishSheet();
 });
 
@@ -351,7 +356,7 @@ function editSheet(day, slot) {
     <p id="span" aria-live="polite"></p>
     <div class="opts">${Object.entries(STATUS).map(([k, t]) => btn(k, SOFT[k] || t)).join("")}${btn("", "Im Büro")}</div>
     <p class="err" role="alert"></p>
-    <label class="f">Freitext (allein, oder erst Text und dann Status antippen)<input id="note" maxlength="60" autocomplete="off" enterkeyhint="done" placeholder="z. B. Arzt 10 Uhr" value="${esc(e?.note)}"></label>
+    <label class="f">Freitext (allein, oder erst Text und dann Status antippen)<input id="note" maxlength="60" autocomplete="off" enterkeyhint="done" placeholder="z. B. ab 10 Uhr da" value="${esc(e?.note)}"></label>
     <div class="two"><button class="b" data-close>Schließen</button><button class="b p" id="save">Text speichern</button></div>
     ${history ? '<h3>Verlauf</h3><ul class="log" id="hist"><li>Lädt …</li></ul>' : ""}`);
   const von = $("#von"), bis = $("#bis"), text = $("#note");
@@ -361,17 +366,18 @@ function editSheet(day, slot) {
     if (von.value) bis.min = von.value;
     const n = workDays(von.value, bis.value).length;
     $("#span").textContent = von.value === bis.value ? "Status antippen, er ist sofort gespeichert. Für mehrere Tage zuerst „Bis“ ändern."
-      : n ? `Status antippen: Gilt sofort für ${n === 1 ? "einen Arbeitstag" : `${n} Arbeitstage`}. Wochenenden und Feiertage werden übersprungen, vorhandene Einträge überschrieben.` : "";
+      : n ? `Status antippen: Gilt sofort für ${n === 1 ? "einen Arbeitstag" : `${n} Arbeitstage`}. Wochenenden und Feiertage werden übersprungen, vor dem Überschreiben vorhandener Einträge wird gefragt.` : "";
   };
   von.onchange = () => { if (von.value && (!bis.value || bis.value < von.value)) bis.value = von.value; span(); };
   bis.onchange = span; span();
-  const save = (status, note) => {
+  const save = (status, note, fromText) => {
     try {
       if (!von.value || !bis.value) throw new Error("Bitte „Von“ und „Bis“ ausfüllen.");
       if (bis.value < von.value) throw new Error("Bitte prüfen: „Bis“ liegt vor „Von“.");
       if (von.value < firstDay() || bis.value > lastDay()) throw new Error(`Bitte nur Tage vom ${dayTxt(firstDay())} bis ${dayTxt(lastDay())} wählen.`);
       const days = workDays(von.value, bis.value);
       if (!days.length) throw new Error("Bitte anderen Zeitraum wählen: Darin liegt kein Arbeitstag.");
+      if (days.length > 1 && !confirmRange(days, slot, status, note, fromText)) return;
       close(); store(days, slot, status, note);
     } catch (x) { fail(x); }
   };
@@ -383,12 +389,22 @@ function editSheet(day, slot) {
   const saveText = () => {
     const note = text.value.trim() || null, base = st === "T" ? "" : st;
     if (!note && !e?.note) return fail(new Error("Bitte einen Text eingeben."));
-    save(base || (note ? "T" : null), note);
+    save(base || (note ? "T" : null), note, true);
   };
   $("#save").onclick = saveText;
   text.onkeydown = (ev) => { if (ev.key === "Enter") { ev.preventDefault(); saveText(); } };
   if (history) api.log({ day, slot, limit: 50 }).then((r) => { const h = $("#hist"); if (h) h.innerHTML = r.map((l) => logItem(l)).join("") || "<li>Keine Änderungen</li>"; })
     .catch(() => { const h = $("#hist"); if (h) h.innerHTML = "<li>Verlauf konnte nicht geladen werden</li>"; });
+}
+// Zeitraum: vor dem Überschreiben nachfragen. Bei »Text speichern« immer zeigen, was wohin kommt.
+function confirmRange(days, slot, status, note, fromText) {
+  const old = days.filter((d) => { const e = S.entries[ek(d, slot)]; return e?.status && (e.status !== status || (e.note || null) !== note); });
+  if (!fromText && !old.length) return true;
+  return confirm([
+    `${nameOf(slot)}: »${label(status, note)}« für ${days.length} Arbeitstage setzen?`,
+    fromText ? `Tage: ${days.map(dayTxt).join(", ")}` : `Von ${dayTxt(days[0])} bis ${dayTxt(days.at(-1))}`,
+    old.length ? `Das wird überschrieben:\n${old.map((d) => { const e = S.entries[ek(d, slot)]; return `${dayTxt(d)}: ${label(e.status, e.note)}`; }).join("\n")}` : "",
+  ].filter(Boolean).join("\n\n"));
 }
 // Erst anzeigen, dann senden: der Eintrag steht ohne Wartezeit im Plan. Klappt das Senden nicht, kommt der alte Stand zurück.
 async function store(days, slot, status, note) {
@@ -426,9 +442,9 @@ async function logSheet(mine = !S.all || S.unseen > 0) {
 function wishSheet() {
   open(`<h2>Wünsche zur App</h2><p id="wwho">Was soll anders oder neu sein?</p>
     <label class="f">Dein Wunsch<textarea id="wt" maxlength="500" rows="4" placeholder="z. B. Bitte noch ein Auswahlfeld einbauen"></textarea></label>
-    <p class="err" role="alert"></p><button class="b p" id="wsend">Absenden</button>
+    <p class="err" role="alert"></p><p class="ok" id="wok" role="status"></p><button class="b p" id="wsend">Absenden</button>
     <h3 id="whead">Deine Wünsche</h3><ul class="log" id="wlist"><li>Lädt …</li></ul><button class="b" data-close>Schließen</button>`);
-  const list = $("#wlist"), text = $("#wt"), err = $(".err", sheet);
+  const list = $("#wlist"), text = $("#wt"), err = $(".err", sheet), done = $("#wok");
   const load = async () => {
     const { list: w, all } = await api.wishes();
     if (!list.isConnected) return;
@@ -439,9 +455,12 @@ function wishSheet() {
   };
   const show = () => load().catch((e) => { console.error(e); if (list.isConnected) list.innerHTML = "<li>Wünsche konnten nicht geladen werden</li>"; });
   $("#wsend").onclick = (e) => busy(e.currentTarget, async () => {
-    err.textContent = "";
+    err.textContent = done.textContent = "";
     const v = text.value.trim(); if (!v) throw new Error("Bitte einen Wunsch eingeben.");
-    await api.wish(v); text.value = ""; toast("Danke, dein Wunsch ist angekommen."); await show();
+    await api.wish(v); text.value = "";
+    const thanks = "Danke, dein Wunsch ist angekommen.";
+    if (done.isConnected && sheet.open) done.textContent = thanks; else toast(thanks);
+    await show();
   });
   list.onclick = (e) => { const b = e.target.closest("[data-w]"); if (b) busy(b, async () => { err.textContent = ""; await api.wishDone(+b.dataset.w, !!b.dataset.done); await show(); }); };
   show();
@@ -456,7 +475,7 @@ async function meSheet() {
     <p class="err" role="alert"></p><button class="b p" id="saveMe">Speichern</button>
     ${DEMO ? "" : `<h3>Benachrichtigungen aufs Handy</h3>${push.can ? `<p>${active ? "Aktiv auf diesem Gerät." : "Du wirst informiert, wenn jemand anderes deinen Eintrag ändert."}</p><button class="b" id="push">${active ? "Ausschalten" : "Einschalten"}</button>`
       : `<p>${ios && !home ? "Auf dem iPhone zuerst in Safari auf „Teilen“ und „Zum Home-Bildschirm“ tippen, dann die App von dort öffnen." : "Auf diesem Gerät nicht verfügbar. Neue Änderungen siehst du an der Glocke."}</p>`}
-    <h3>PIN ändern</h3>${pinField("p0", "Bisherige PIN", "current-password")}${pinField("p1", "Neue PIN (6 Ziffern)", "new-password")}<button class="b" id="savePin">PIN speichern</button>
+    <h3>PIN ändern</h3>${pinField("p0", "Bisherige PIN", "current-password")}${pinField("p1", "Neue PIN (6 Ziffern)", "new-password")}${pinField("p2", "PIN wiederholen", "new-password")}<button class="b" id="savePin">PIN speichern</button>
     <button class="b" id="out">Abmelden</button>`}<button class="b" data-close>Schließen</button>`);
   sheet.querySelectorAll("[data-as]").forEach((b) => { b.onclick = async () => { api.as(+b.dataset.as); lastUnseen = null; close(); await refresh(); if (S.unseen) toast(`${S.unseen === 1 ? "Eine neue Änderung" : `${S.unseen} neue Änderungen`} an deinen Einträgen. Tippe auf die Glocke.`); }; });
   sheet.querySelectorAll("[data-av]").forEach((b) => { b.onclick = () => { av = b.dataset.av; sheet.querySelectorAll("[data-av]").forEach((x) => x.setAttribute("aria-pressed", x === b)); }; });
@@ -471,6 +490,7 @@ async function meSheet() {
   $("#savePin").onclick = (e) => busy(e.currentTarget, async () => {
     const pin = $("#p0").value, neu = $("#p1").value;
     if (!/^\d{6}$/.test(neu)) throw new Error("Bitte eine PIN aus 6 Ziffern wählen.");
+    if (neu !== $("#p2").value) throw new Error("Bitte zweimal die gleiche neue PIN eingeben.");
     try { await api.pin({ art: "aendern", pin, neu }); } catch (x) { $(".err", sheet).textContent = x.message; $(".err", sheet).scrollIntoView({ block: "center" }); return; }
     close(); toast("PIN geändert. Andere Geräte müssen sich neu anmelden.");
   });
@@ -483,17 +503,19 @@ const ASK = "schichtplan-push-spaeter";
 async function askPush() {
   if (DEMO || sheet.open || !CFG.VAPID_PUBLIC) return;
   try { if (Date.now() < +localStorage.getItem(ASK)) return; } catch { /* gesperrt */ }
-  const later = () => { try { localStorage.setItem(ASK, Date.now() + 7 * 864e5); } catch { /* gesperrt */ } close(); };
+  const remember = () => { try { localStorage.setItem(ASK, Date.now() + 7 * 864e5); } catch { /* gesperrt */ } };
+  // Jedes Schließen zählt: Knopf, daneben tippen oder Esc.
+  const ask = (html) => { open(html); sheet.addEventListener("close", remember, { once: true }); };
   const ios = /iP(hone|ad|od)/.test(navigator.userAgent), home = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
   if (!push.can) {
     if (!ios || home) return;
-    open(`<h2>Benachrichtigungen aufs iPhone</h2><p>Damit du erfährst, wenn jemand deinen Eintrag ändert: unten auf „Teilen“ tippen, dann „Zum Home-Bildschirm“. Danach die App immer von dort öffnen.</p><button class="b p" id="ja">Verstanden</button>`);
-    $("#ja").onclick = later; return;
+    ask(`<h2>Benachrichtigungen aufs iPhone</h2><p>Damit du erfährst, wenn jemand deinen Eintrag ändert: unten auf „Teilen“ tippen, dann „Zum Home-Bildschirm“. Danach die App immer von dort öffnen.</p><button class="b p" id="ja">Verstanden</button>`);
+    $("#ja").onclick = close; return;
   }
   if (Notification.permission === "denied" || (await push.sub().catch(() => null)) || sheet.open) return;
-  open(`<div class="ask"><span aria-hidden="true">${ic("bell", 34)}</span><h2>Benachrichtigungen einschalten?</h2><p>Dein Handy meldet sich, wenn jemand <b>deinen</b> Eintrag ändert. Bei Änderungen der anderen bleibt es still.</p></div>
-    <p class="err" role="alert"></p><button class="b p big" id="ja">Ja, einschalten</button><button class="tiny" id="nein">Nein</button>`);
-  $("#nein").onclick = later;
+  ask(`<div class="ask"><span aria-hidden="true">${ic("bell", 34)}</span><h2>Benachrichtigungen einschalten?</h2><p>Dein Handy meldet sich, wenn jemand <b>deinen</b> Eintrag ändert. Bei Änderungen der anderen bleibt es still.</p></div>
+    <p class="err" role="alert"></p><button class="b p big" id="ja">Ja, einschalten</button><button class="tiny" id="nein">Später</button>`);
+  $("#nein").onclick = close;
   $("#ja").onclick = (e) => busy(e.currentTarget, async () => { await push.on(); close(); toast("Benachrichtigungen sind an."); });
 }
 
@@ -536,7 +558,7 @@ function loginView(step = known() ? "pin" : "code", v = { name: "", code: "" }, 
 }
 function msgView(t, btn, fn) { app.innerHTML = `<div class="login"><h1>Wochenplan</h1><p>${t}</p><button class="b p">${btn}</button></div>`; $("button", app).onclick = fn; }
 const noAccess = () => msgView("Dein Login ist noch keiner Person im Plan zugeordnet.", "Abmelden", logout);
-const retryView = () => msgView("Keine Verbindung zum Plan.", "Nochmal versuchen", () => refresh());
+const retryView = () => msgView("Keine Verbindung zum Plan.", "Nochmal versuchen", () => start());
 async function start() {
   if (!DEMO) {
     const { data } = await api.sb.auth.getSession();

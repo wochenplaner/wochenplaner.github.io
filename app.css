@@ -53,6 +53,8 @@ h1 small{display:block;font-size:13px;font-weight:600;letter-spacing:0;color:var
 .hint{margin:0;font-size:12px;font-weight:500;color:var(--mute);text-align:center}
 .err{background:#FFDAE4;color:#8C1238;border-radius:12px;padding:10px 12px;font-size:14px;font-weight:600;margin:0}
 .err:empty{display:none}
+.sh p.ok{background:#8FDB9F;color:#0B3D1B;border-radius:12px;padding:10px 12px;font-weight:600}
+.sh p.ok:empty{display:none}
 dialog{border:0;padding:0;margin:auto auto 0;width:100%;max-width:520px;max-height:92vh;max-height:92dvh;border-radius:26px 26px 0 0;color:var(--ink);background:#fff;overflow:auto}
 dialog::backdrop{background:rgba(27,42,74,.45)}
 .sh{padding:20px 16px calc(20px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:14px}
